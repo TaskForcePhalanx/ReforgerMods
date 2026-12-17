@@ -1,0 +1,215 @@
+AnimSrcGraphFile {
+ Sheets {
+  AnimSrcGraphSheet Default {
+   Nodes {
+    AnimSrcNodeSource "Loop Clip" {
+     EditorPos 0 0
+     Source "Animation.Default.Loop"
+     Looptype Loop
+    }
+    AnimSrcNodeSource "In Clip" {
+     EditorPos 4 0
+     Source "Animation.Default.In"
+     Predictions {
+      AnimSrcNodePrediction PredictionVehicleGetIn {
+       Name "PredictionVehicleGetIn"
+       Bone "EntityPosition"
+       PercentTime 1
+       MainPath 1
+      }
+     }
+    }
+    AnimSrcNodeSource "Out Clip" {
+     EditorPos 12 0
+     Source "Animation.Default.Out"
+     Predictions {
+      AnimSrcNodePrediction PredictionVehicleGetIn {
+       Name "PredictionVehicleGetIn"
+       Bone "EntityPosition"
+       PercentTime 1
+       MainPath 1
+      }
+     }
+    }
+    AnimSrcNodeEvent "In Enter" {
+     EditorPos 2.6 1
+     Child "In Clip"
+     Events {
+      AnimSrcEventGeneric "{6A0B1C2D3E4F5070}" {
+       Name "Event_VehicleGetInEnter"
+       MainPathOnly 1
+      }
+     }
+    }
+    AnimSrcNodeEvent "In Busy Event" {
+     EditorPos 4.9 1
+     Child "In Clip"
+     Events {
+      AnimSrcEventGeneric "{6A0B1C2D3E4F5071}" {
+       Name "Event_Vehicle_CanFinishAction"
+       MainPathOnly 1
+       UserInt 1
+      }
+     }
+    }
+    AnimSrcNodeEvent "In Done Event" {
+     EditorPos 7.2 1
+     Child "In Clip"
+     Events {
+      AnimSrcEventGeneric "{6A0B1C2D3E4F5072}" {
+       Name "Event_Vehicle_CanFinishAction"
+       MainPathOnly 1
+       UserInt 0
+      }
+     }
+    }
+    AnimSrcNodeEvent "Out Busy Event" {
+     EditorPos 12.3 1
+     Child "Out Clip"
+     Events {
+      AnimSrcEventGeneric "{6A0B1C2D3E4F5073}" {
+       Name "Event_Vehicle_CanFinishAction"
+       UserInt 1
+      }
+     }
+    }
+    AnimSrcNodeEvent "Out Done Event" {
+     EditorPos 14.7 1
+     Child "Out Clip"
+     Events {
+      AnimSrcEventGeneric "{6A0B1C2D3E4F5074}" {
+       Name "Event_Vehicle_CanFinishAction"
+       UserInt 0
+      }
+     }
+    }
+    AnimSrcNodeStateMachine "Loop Machine" {
+     EditorPos 0 2
+     states {
+      AnimSrcNodeState Loop {
+       EditorPos 0 3
+       Child "Loop Clip"
+       TimeStorage "Real Time"
+      }
+     }
+    }
+    AnimSrcNodeStateMachine "InOut Machine" {
+     EditorPos 8 2
+     states {
+      AnimSrcNodeState In {
+       Tags {
+        "TagVehicleGetIn"
+       }
+       EditorPos 2.6 3
+       Child "In Enter"
+       StartCondition "IsCommand(CMD_Vehicle_GetIn)"
+       TimeStorage "Real Time"
+      }
+      AnimSrcNodeState "In Busy" {
+       Tags {
+        "TagVehicleGetIn"
+       }
+       EditorPos 4.9 3
+       Child "In Busy Event"
+      }
+      AnimSrcNodeState "In Done" {
+       Tags {
+        "TagVehicleGetIn"
+       }
+       EditorPos 7.2 3
+       Child "In Done Event"
+       IsExit 1
+      }
+      AnimSrcNodeState Out {
+       Tags {
+        "TagGetOut"
+       }
+       EditorPos 9.9 3
+       Child "Out Clip"
+       StartCondition "IsCommand(CMD_Vehicle_GetOut)"
+       TimeStorage "Real Time"
+      }
+      AnimSrcNodeState "Out Busy" {
+       Tags {
+        "TagGetOut"
+       }
+       EditorPos 12.3 3
+       Child "Out Busy Event"
+      }
+      AnimSrcNodeState "Out Done" {
+       Tags {
+        "TagGetOut"
+       }
+       EditorPos 14.7 3
+       Child "Out Done Event"
+      }
+     }
+     transitions {
+      AnimSrcNodeTransition "{6A0B1C2D3E4F5080}" {
+       FromState ""
+       ToState "In"
+       Duration "0.3"
+       Condition "IsCommand(CMD_Vehicle_GetIn)"
+       BlendFn S
+       PostEval 1
+      }
+      AnimSrcNodeTransition "{6A0B1C2D3E4F5081}" {
+       FromState "In"
+       ToState "In Busy"
+       Duration "0.1"
+       Condition "RemainingTimeLess(0.3)"
+       BlendFn S
+       PostEval 1
+      }
+      AnimSrcNodeTransition "{6A0B1C2D3E4F5082}" {
+       FromState "In Busy"
+       ToState "In Done"
+       Duration "0.1"
+       Condition "RemainingTimeLess(0.1)"
+       BlendFn S
+       PostEval 1
+      }
+      AnimSrcNodeTransition "{6A0B1C2D3E4F5083}" {
+       FromState ""
+       ToState "Out"
+       Duration "0.3"
+       Condition "IsCommand(CMD_Vehicle_GetOut)"
+       PostEval 1
+      }
+      AnimSrcNodeTransition "{6A0B1C2D3E4F5084}" {
+       FromState "Out"
+       ToState "Out Busy"
+       Duration "0.1"
+       Condition "RemainingTimeLess(0.3)"
+       BlendFn S
+       PostEval 1
+      }
+      AnimSrcNodeTransition "{6A0B1C2D3E4F5085}" {
+       FromState "Out Busy"
+       ToState "Out Done"
+       Duration "0.1"
+       Condition "RemainingTimeLess(0.1)"
+       BlendFn S
+       PostEval 1
+      }
+     }
+    }
+    AnimSrcNodeQueue MasterControl {
+     EditorPos 0 5
+     Child "Loop Machine"
+     QueueItems {
+      AnimSrcNodeQueueItem "{6A0B1C2D3E4F5090}" {
+       Child "InOut Machine"
+       StartExpr "IsCommand(CMD_Vehicle_GetIn) || IsCommand(CMD_Vehicle_GetOut)"
+       InterruptExpr "IsCommand(CMD_Vehicle_FinishActionQueue) && GetCommandIa(CMD_Vehicle_FinishActionQueue) == 0"
+       BlendInTime 0.3
+       BlendOutTime 0.3
+       EnqueueMethod Ignore
+       TagMainPath "TagCharacterInVehicleDoorSTM"
+      }
+     }
+    }
+   }
+  }
+ }
+}

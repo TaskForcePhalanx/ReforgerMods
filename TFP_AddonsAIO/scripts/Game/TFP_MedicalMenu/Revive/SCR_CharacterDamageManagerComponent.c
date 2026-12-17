@@ -33,6 +33,10 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 	//! Server: seconds of the current CPR cycle
 	protected float m_fTFP_CPRProgress;
 
+	protected TFP_CPRHelperCompartment m_TFP_CPRHelper;
+
+	protected static const ResourceName TFP_CPR_HELPER_PREFAB = "{9C4C44A85E927A99}Prefabs/Helpers/TFP_CPRHelperCompartment.et";
+
 	protected bool m_bTFP_LethalAllowed;
 
 	protected bool m_bTFP_GoDownScheduled;
@@ -363,7 +367,75 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		Replication.BumpMe();
 
 		Print("[TFP_Revive] CPR started on " + TFP_GetCharacterName(), LogLevel.NORMAL);
+
+		if (TFP_ReviveSettings.Get().m_bCPRAnimation)
+			TFP_StartCPRAnimation(GetGame().GetPlayerManager().GetPlayerControlledEntity(medicPlayerId));
+
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: spawn the invisible helper next to the patient. The medic enters it and plays the CPR animation.
+	//! Everything here is optional: if it fails, CPR still works, only without animation.
+	protected void TFP_StartCPRAnimation(IEntity medicEntity)
+	{
+		SCR_ChimeraCharacter medic = SCR_ChimeraCharacter.Cast(medicEntity);
+		if (!medic || medic.IsInVehicle())
+			return;
+
+		Resource resource = Resource.Load(TFP_CPR_HELPER_PREFAB);
+		if (!resource || !resource.IsValid())
+		{
+			Print("[TFP_CPR] Helper prefab could not be loaded, CPR runs without animation", LogLevel.WARNING);
+			return;
+		}
+
+		// Kneel on the side of the patient that is closer to the medic: yaw +-90 degrees, 0.3 m to the side, 0.8 m back
+		vector patientTransform[4];
+		GetOwner().GetWorldTransform(patientTransform);
+		vector patientAngles = Math3D.MatrixToAngles(patientTransform);
+
+		vector bestTransform[4];
+		vector sideTransform[4];
+		vector angles;
+		vector offset;
+		float side;
+		float distance;
+		float bestDistance = float.MAX;
+		for (int i = 0; i < 2; i++)
+		{
+			side = 1 - 2 * i;
+			angles = patientAngles;
+			angles[0] = angles[0] + 90 * side;
+			Math3D.AnglesToMatrix(angles, sideTransform);
+			offset = Vector(-0.3 * side, 0, -0.8);
+			sideTransform[3] = patientTransform[3] + offset.Multiply3(sideTransform);
+
+			distance = vector.DistanceSq(medic.GetOrigin(), sideTransform[3]);
+			if (distance < bestDistance)
+			{
+				bestDistance = distance;
+				bestTransform = sideTransform;
+			}
+		}
+
+		EntitySpawnParams params = new EntitySpawnParams();
+		params.TransformMode = ETransformMode.WORLD;
+		params.Transform = bestTransform;
+
+		m_TFP_CPRHelper = TFP_CPRHelperCompartment.Cast(GetGame().SpawnEntityPrefab(resource, null, params));
+		if (m_TFP_CPRHelper)
+			m_TFP_CPRHelper.Init(medic);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TFP_StopCPRAnimation()
+	{
+		if (!m_TFP_CPRHelper)
+			return;
+
+		m_TFP_CPRHelper.Terminate();
+		m_TFP_CPRHelper = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -374,6 +446,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return;
 
 		int medicId = m_iTFP_CPRMedicId;
+		TFP_StopCPRAnimation();
 		m_bTFP_CPRActive = false;
 		m_iTFP_CPRMedicId = -1;
 		Replication.BumpMe();
@@ -468,6 +541,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		m_bTFP_Downed = false;
 		m_iTFP_Pulse = -1;
 		m_fTFP_ArrestRemaining = -1;
+		TFP_StopCPRAnimation();
 		m_bTFP_CPRActive = false;
 		m_iTFP_CPRMedicId = -1;
 		Replication.BumpMe();

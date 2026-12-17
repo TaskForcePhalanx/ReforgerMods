@@ -91,6 +91,8 @@ Checklist:
       with countdown. Saline brings the pulse back, otherwise death after 120 s (`died: cardiac arrest`).
 - [ ] No pulse: menu shows `NO PULSE, CPR needed`. Saline alone does NOT bring the pulse back.
 - [ ] **Start CPR** → "Performing CPR..." → within a few cycles "Heartbeat restored" and a bpm value shows. Arrest timer pauses meanwhile.
+- [ ] CPR animation: the medic kneels next to the patient and compresses, then stands up when CPR ends. If he stays
+      stuck, floats or the log shows `[TFP_CPR]` warnings, send the log and set `m_bCPRAnimation 0`.
 - [ ] Walking away stops CPR with a message. **Stop CPR** works. Second medic cannot start CPR while one is active.
 - [ ] Revive is refused below 50% blood ("Not enough blood to wake up").
 

@@ -65,6 +65,9 @@ class TFP_ReviveSettings
 	[Attribute("0.3", desc: "Chance (0..1) per CPR cycle that the heart restarts. Needs blood above the cardiac arrest level", params: "0 1")]
 	float m_fCPRSuccessChance;
 
+	[Attribute("1", desc: "Play the CPR animation (medic kneels next to the patient). If it does not work in your setup, switch it off: CPR itself works without")]
+	bool m_bCPRAnimation;
+
 	protected static ref TFP_ReviveSettings s_FileSettings;
 
 	//------------------------------------------------------------------------------------------------
@@ -97,6 +100,7 @@ class TFP_ReviveSettings
 				s_FileSettings.m_fCardiacArrestTimeout = 120;
 				s_FileSettings.m_fCPRCycleSeconds = 15;
 				s_FileSettings.m_fCPRSuccessChance = 0.3;
+				s_FileSettings.m_bCPRAnimation = true;
 			}
 
 			s_FileSettings.Complete();

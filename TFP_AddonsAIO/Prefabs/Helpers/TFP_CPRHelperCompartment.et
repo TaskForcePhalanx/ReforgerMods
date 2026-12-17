@@ -1,0 +1,56 @@
+TFP_CPRHelperCompartment : "{278E487E19D82680}Prefabs/Vehicles/Core/Vehicle_Cargo_Base.et" {
+ ID "6A0B1C2D3E4F50A0"
+ components {
+  SCR_BaseCompartmentManagerComponent "{2CD4A765A7D52986}" {
+   DoorInfoList {
+    CompartmentDoorInfo "{6A0B1C2D3E4F50A1}" {
+     ContextName "default"
+     EntryPositionInfo PointInfo "{6A0B1C2D3E4F50A2}" {
+     }
+     ExitPositionInfo PointInfo "{6A0B1C2D3E4F50A3}" {
+     }
+     FakeDoor 1
+     AccessibilitySettings CompartmentAccessibilityContext "{6A0B1C2D3E4F50A4}" {
+      BBHalfExtents 0 0 0
+      TraceOffset 0 0 0
+      TraceLength 0
+     }
+    }
+   }
+   CompartmentSlots {
+    CargoCompartmentSlot Performer {
+     PassengerPositionInfo EntitySlotInfo s1 {
+     }
+     ForcedFreeLook 1
+     DoorInfoList {
+      0
+     }
+     CanOccupantEquipGadget 0
+    }
+   }
+  }
+  SCR_BaseHUDComponent "{59BC55AE2A7F6FE0}" {
+   Enabled 0
+  }
+  SCR_DamageManagerComponent "{3EBB276D48AFFF41}" {
+   Enabled 0
+  }
+  SCR_UniversalInventoryStorageComponent "{5E58C207959A9200}" {
+   Enabled 0
+  }
+  VehicleAnimationComponent "{50B812962B17E60B}" {
+   AnimGraph "{E997DDF7496D66FC}Assets/Helpers/TFP_CPR/TFP_CPRHelper.agr"
+   AnimInstance "{9DF2DBB6F4B05B2F}Assets/Helpers/TFP_CPR/TFP_CPRHelper.asi"
+   AnimInjection AnimationAttachmentInfo "{50B812961A339FD2}" {
+    AnimGraph "{E997DDF7496D66FC}Assets/Helpers/TFP_CPR/TFP_CPRHelper.agr"
+    AnimInstance "{9DF2DBB6F4B05B2F}Assets/Helpers/TFP_CPR/TFP_CPRHelper.asi"
+   }
+   AutoVariablesBind 1
+   DeactivationDelay 2
+  }
+  RplComponent "{63136787FD0BCE14}" {
+   "Rpl State Override" Runtime
+   AutoHierarchy 1
+  }
+ }
+}
