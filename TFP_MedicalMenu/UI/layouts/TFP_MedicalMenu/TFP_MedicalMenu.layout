@@ -72,23 +72,24 @@ FrameWidgetClass {
        "Min Font Size" 20
        Wrap 1
       }
-      HorizontalLayoutWidgetClass "{25F9E406112364A9}" {
+      FrameWidgetClass "{25F9E406112364A9}" {
        Name "Columns"
        Slot LayoutSlot "{5D848CAAEBF5C174}" {
         SizeMode Fill
        }
        {
-        VerticalLayoutWidgetClass "{E59B946E700CCDC5}" {
-         Name "BodyPartList"
-         Slot LayoutSlot "{86E1C3D25FF2616F}" {
-          SizeMode Fill
-          Padding 0 0 16 0
-         }
-        }
         VerticalLayoutWidgetClass "{8F1B2C20291FDF85}" {
          Name "ItemList"
-         Slot LayoutSlot "{DAE9E68D28E7547E}" {
-          SizeMode Fill
+         Slot FrameWidgetSlot "{DAE9E68D28E7547E}" {
+          Anchor 0 0 1 1
+          PositionX 0
+          OffsetLeft 360
+          PositionY 0
+          OffsetTop 0
+          SizeX 0
+          OffsetRight 0
+          SizeY 0
+          OffsetBottom 0
          }
         }
        }
@@ -110,7 +111,7 @@ FrameWidgetClass {
        Name "Hint"
        Slot LayoutSlot "{55F027777F201DB7}" {
        }
-       Text "[ESC] Close"
+       Text "Close: X (top right) or [ESC]"
        FontProperties FontProperties "{4BF33FF8E863D237}" {
         Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
        }

@@ -32,7 +32,9 @@ Checklist:
 
 - [ ] The action appears on the wounded character and is called "Open Medical Menu".
 - [ ] The menu opens and the mouse cursor is visible.
-- [ ] The left column lists 7 body parts with %, bleeding ones are marked `BLEEDING`.
+- [ ] The body figure shows 7 parts colored by health; bleeding parts show a blood drop icon.
+- [ ] Clicking a body part selects it (white border) and updates the item list.
+- [ ] The red X in the top right corner closes the menu.
 - [ ] For a bleeding body part, the right column lists bandage/tourniquet with count.
 - [ ] Clicking a bandage: item goes into hand, treatment animation plays, bleeding stops.
 - [ ] The bandage is gone from the inventory afterwards.
@@ -59,4 +61,4 @@ own server RPC via `SCR_PlayerController` (the same approach ACE uses).
 - The action only shows when the patient is injured (condition inherited from vanilla "Inspect casualty").
 - Fractures are not shown yet.
 - UI texts are hard-coded English; body part and item names come from the game's localization.
-- The menu is intentionally plain: vanilla text buttons, no body graphic yet.
+- The body figure is built from plain boxes (no silhouette texture yet).

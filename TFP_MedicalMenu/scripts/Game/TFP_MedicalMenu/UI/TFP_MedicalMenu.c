@@ -1,8 +1,24 @@
 //------------------------------------------------------------------------------------------------
+//! Click handler for the X button in the top right corner of the menu
+class TFP_MedicalMenuCloseHandler : ScriptedWidgetEventHandler
+{
+	TFP_MedicalMenu m_Menu;
+
+	//------------------------------------------------------------------------------------------------
+	override bool OnClick(Widget w, int x, int y, int button)
+	{
+		if (button == 0 && m_Menu)
+			m_Menu.Close();
+
+		return true;
+	}
+}
+
+//------------------------------------------------------------------------------------------------
 //! Medical menu (ACE3 style) for treating another character directly from the medic's inventory.
 //!
-//! Left column:  body parts of the patient with health / bleeding / tourniquet state
-//! Right column: items from the medic's inventory that can be applied to the selected body part
+//! Left:  schematic body figure of the patient, click a body part to select it
+//! Right: items from the medic's inventory that can be applied to the selected body part
 //!
 //! Opened via the vanilla "Inspect casualty" action (see SCR_InspectCasualtyUserAction.c)
 class TFP_MedicalMenu : ChimeraMenuBase
@@ -12,6 +28,11 @@ class TFP_MedicalMenu : ChimeraMenuBase
 
 	//! Same font as the rest of the menu (widgets created from script have no font set otherwise)
 	protected static const ResourceName LABEL_FONT = "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt";
+
+	//! Must match the Panel size in TFP_MedicalMenu.layout (panel is centered on screen)
+	protected static const float PANEL_WIDTH = 1100;
+	protected static const float PANEL_HEIGHT = 680;
+	protected static const float CLOSE_BUTTON_SIZE = 40;
 
 	//! How often the patient state is re-read (seconds)
 	protected static const float REFRESH_INTERVAL = 0.5;
@@ -25,10 +46,12 @@ class TFP_MedicalMenu : ChimeraMenuBase
 	protected TextWidget m_wTitle;
 	protected TextWidget m_wPatientStatus;
 	protected TextWidget m_wFeedback;
-	protected Widget m_wBodyPartList;
+	protected Widget m_wColumns;
 	protected Widget m_wItemList;
 
-	protected ref map<SCR_ButtonBaseComponent, ECharacterHitZoneGroup> m_mBodyPartButtons = new map<SCR_ButtonBaseComponent, ECharacterHitZoneGroup>();
+	protected ref TFP_MedicalBodyFigure m_BodyFigure;
+	protected ref TFP_MedicalMenuCloseHandler m_CloseHandler;
+
 	protected ref map<SCR_ButtonBaseComponent, IEntity> m_mItemButtons = new map<SCR_ButtonBaseComponent, IEntity>();
 	protected SCR_ButtonBaseComponent m_RemoveTourniquetButton;
 
@@ -59,22 +82,29 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		m_wTitle = TextWidget.Cast(root.FindAnyWidget("Title"));
 		m_wPatientStatus = TextWidget.Cast(root.FindAnyWidget("PatientStatus"));
 		m_wFeedback = TextWidget.Cast(root.FindAnyWidget("Feedback"));
-		m_wBodyPartList = root.FindAnyWidget("BodyPartList");
+		m_wColumns = root.FindAnyWidget("Columns");
 		m_wItemList = root.FindAnyWidget("ItemList");
 
-		if (!m_User || !m_Target || !m_wBodyPartList || !m_wItemList)
+		if (!m_User || !m_Target || !m_wColumns || !m_wItemList)
 		{
 			Print("[TFP_MedicalMenu] Menu could not be initialized (user/target/layout missing)", LogLevel.ERROR);
 			Close();
 			return;
 		}
 
+		// Item list takes the space right of the body figure
+		FrameSlot.SetAnchorMin(m_wItemList, 0, 0);
+		FrameSlot.SetAnchorMax(m_wItemList, 1, 1);
+		FrameSlot.SetOffsets(m_wItemList, TFP_MedicalBodyFigure.WIDTH + 60, 0, 0, 0);
+
+		m_BodyFigure = new TFP_MedicalBodyFigure(m_wColumns, this);
+		CreateCloseButton(root);
+
 		GetGame().GetInputManager().AddActionListener("MenuBack", EActionTrigger.DOWN, OnBack);
-		GetGame().GetInputManager().AddActionListener("MenuOpen", EActionTrigger.DOWN, OnBack);
 		TFP_MedicalTreatment.GetOnFeedback().Insert(OnTreatmentFeedback);
 
 		m_eSelectedGroup = SelectDefaultGroup();
-		SetFeedback("Select a body part, then click an item", true);
+		SetFeedback("Click a body part, then click an item", true);
 		Refresh(true);
 	}
 
@@ -84,7 +114,6 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		super.OnMenuClose();
 
 		GetGame().GetInputManager().RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnBack);
-		GetGame().GetInputManager().RemoveActionListener("MenuOpen", EActionTrigger.DOWN, OnBack);
 		TFP_MedicalTreatment.GetOnFeedback().Remove(OnTreatmentFeedback);
 	}
 
@@ -117,21 +146,52 @@ class TFP_MedicalMenu : ChimeraMenuBase
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Start with the body part that bleeds the most, otherwise the first one
+	//! Called by the body figure when a body part was clicked
+	void SelectBodyPart(ECharacterHitZoneGroup group)
+	{
+		m_eSelectedGroup = group;
+		Refresh(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Called by the body figure on hover changes
+	void RefreshBodyFigure()
+	{
+		if (!m_BodyFigure)
+			return;
+
+		m_BodyFigure.SetSelected(m_eSelectedGroup);
+		m_BodyFigure.Update(TFP_MedicalMenuUtils.GetDamageManager(m_Target));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Start with the body part that bleeds the most, otherwise the most damaged one
 	protected ECharacterHitZoneGroup SelectDefaultGroup()
 	{
 		SCR_CharacterDamageManagerComponent damageMan = TFP_MedicalMenuUtils.GetDamageManager(m_Target);
 		if (!damageMan)
-			return ECharacterHitZoneGroup.HEAD;
+			return ECharacterHitZoneGroup.UPPERTORSO;
 
-		ECharacterHitZoneGroup best = ECharacterHitZoneGroup.HEAD;
-		float bestDot;
+		ECharacterHitZoneGroup best = ECharacterHitZoneGroup.UPPERTORSO;
+		float bestBleeding;
+		float lowestHealth = 1;
 		foreach (ECharacterHitZoneGroup group : TFP_MedicalMenuUtils.BODY_PARTS)
 		{
-			float dot = damageMan.GetGroupDamageOverTime(group, EDamageType.BLEEDING);
-			if (dot > bestDot)
+			float bleeding = damageMan.GetGroupDamageOverTime(group, EDamageType.BLEEDING);
+			if (bleeding > bestBleeding)
 			{
-				bestDot = dot;
+				bestBleeding = bleeding;
+				best = group;
+				continue;
+			}
+
+			if (bestBleeding > 0)
+				continue;
+
+			float health = damageMan.GetGroupHealthScaled(group);
+			if (health < lowestHealth)
+			{
+				lowestHealth = health;
 				best = group;
 			}
 		}
@@ -140,7 +200,7 @@ class TFP_MedicalMenu : ChimeraMenuBase
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Rebuild the lists, but only when something changed (keeps hover/focus stable)
+	//! Update figure every time, rebuild the item list only when something changed (keeps hover stable)
 	protected void Refresh(bool force)
 	{
 		SCR_CharacterDamageManagerComponent damageMan = TFP_MedicalMenuUtils.GetDamageManager(m_Target);
@@ -150,16 +210,12 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		if (m_wPatientStatus)
 			m_wPatientStatus.SetText(TFP_MedicalMenuUtils.GetPatientSummary(m_Target));
 
+		RefreshBodyFigure();
+
 		array<ref TFP_MedicalItemEntry> items = {};
 		TFP_MedicalMenuUtils.FindApplicableItems(m_User, m_Target, m_eSelectedGroup, items);
 
-		// Signature of everything that is shown in the lists
-		string signature = m_eSelectedGroup.ToString();
-		foreach (ECharacterHitZoneGroup group : TFP_MedicalMenuUtils.BODY_PARTS)
-		{
-			signature += "|" + TFP_MedicalMenuUtils.GetBodyPartLabel(damageMan, group);
-		}
-
+		string signature = m_eSelectedGroup.ToString() + "|" + TFP_MedicalMenuUtils.GetBodyPartLabel(damageMan, m_eSelectedGroup);
 		foreach (TFP_MedicalItemEntry entry : items)
 		{
 			signature += "|" + entry.m_sName + entry.m_iCount.ToString();
@@ -169,29 +225,7 @@ class TFP_MedicalMenu : ChimeraMenuBase
 			return;
 
 		m_sLastStateSignature = signature;
-		RebuildBodyParts(damageMan);
 		RebuildItems(damageMan, items);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void RebuildBodyParts(SCR_CharacterDamageManagerComponent damageMan)
-	{
-		ClearChildren(m_wBodyPartList);
-		m_mBodyPartButtons.Clear();
-
-		foreach (ECharacterHitZoneGroup group : TFP_MedicalMenuUtils.BODY_PARTS)
-		{
-			string label = TFP_MedicalMenuUtils.GetBodyPartLabel(damageMan, group);
-			if (group == m_eSelectedGroup)
-				label = "> " + label;
-
-			SCR_ButtonBaseComponent button = CreateButton(m_wBodyPartList, label);
-			if (!button)
-				continue;
-
-			button.m_OnClicked.Insert(OnBodyPartClicked);
-			m_mBodyPartButtons.Insert(button, group);
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -201,7 +235,8 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		m_mItemButtons.Clear();
 		m_RemoveTourniquetButton = null;
 
-		CreateLabel(m_wItemList, "Treat: " + TFP_MedicalMenuUtils.GetBodyPartName(m_eSelectedGroup));
+		// e.g. "Left leg  33%  | BLEEDING"
+		CreateLabel(m_wItemList, TFP_MedicalMenuUtils.GetBodyPartLabel(damageMan, m_eSelectedGroup));
 
 		if (damageMan.GetGroupTourniquetted(m_eSelectedGroup))
 		{
@@ -229,18 +264,6 @@ class TFP_MedicalMenu : ChimeraMenuBase
 			button.m_OnClicked.Insert(OnItemClicked);
 			m_mItemButtons.Insert(button, entry.m_Item);
 		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void OnBodyPartClicked(SCR_ButtonBaseComponent button)
-	{
-		ECharacterHitZoneGroup group;
-		if (!m_mBodyPartButtons.Find(button, group))
-			return;
-
-		m_eSelectedGroup = group;
-		// Rebuild on next frame, the clicked button gets destroyed otherwise while handling its own event
-		GetGame().GetCallqueue().CallLater(Refresh, 0, false, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -276,6 +299,46 @@ class TFP_MedicalMenu : ChimeraMenuBase
 			m_wFeedback.SetColor(Color.FromRGBA(200, 230, 200, 255));
 		else
 			m_wFeedback.SetColor(Color.FromRGBA(255, 120, 100, 255));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! X button in the top right corner of the (centered) panel
+	protected void CreateCloseButton(Widget root)
+	{
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+
+		Widget container = workspace.CreateWidget(WidgetType.FrameWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 100, root);
+		FrameSlot.SetAnchorMin(container, 0.5, 0.5);
+		FrameSlot.SetAnchorMax(container, 0.5, 0.5);
+		FrameSlot.SetPos(container, PANEL_WIDTH * 0.5 - CLOSE_BUTTON_SIZE - 10, -PANEL_HEIGHT * 0.5 + 10);
+		FrameSlot.SetSize(container, CLOSE_BUTTON_SIZE, CLOSE_BUTTON_SIZE);
+
+		Widget background = workspace.CreateWidget(WidgetType.ImageWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.BLEND | WidgetFlags.STRETCH | WidgetFlags.IGNORE_CURSOR, Color.FromRGBA(160, 40, 30, 255), 1, container);
+		FrameSlot.SetAnchorMin(background, 0, 0);
+		FrameSlot.SetAnchorMax(background, 1, 1);
+		FrameSlot.SetOffsets(background, 0, 0, 0, 0);
+
+		TextWidget text = TextWidget.Cast(workspace.CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, Color.FromRGBA(255, 255, 255, 255), 2, container));
+		if (text)
+		{
+			FrameSlot.SetAnchorMin(text, 0.5, 0.5);
+			FrameSlot.SetAnchorMax(text, 0.5, 0.5);
+			FrameSlot.SetAlignment(text, 0.5, 0.5);
+			FrameSlot.SetPos(text, 0, 0);
+			FrameSlot.SetSize(text, 20, 30);
+			text.SetFont(LABEL_FONT);
+			text.SetExactFontSize(26);
+			text.SetText("X");
+		}
+
+		Widget button = workspace.CreateWidget(WidgetType.ButtonWidgetTypeID, WidgetFlags.VISIBLE, Color.FromRGBA(255, 255, 255, 0), 10, container);
+		FrameSlot.SetAnchorMin(button, 0, 0);
+		FrameSlot.SetAnchorMax(button, 1, 1);
+		FrameSlot.SetOffsets(button, 0, 0, 0, 0);
+
+		m_CloseHandler = new TFP_MedicalMenuCloseHandler();
+		m_CloseHandler.m_Menu = this;
+		button.AddHandler(m_CloseHandler);
 	}
 
 	//------------------------------------------------------------------------------------------------
