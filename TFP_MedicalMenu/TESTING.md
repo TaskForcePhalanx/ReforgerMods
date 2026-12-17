@@ -1,66 +1,62 @@
-# Testen im Enfusion Workbench
+# Testing in Enfusion Workbench
 
-Der Code wurde **ohne Workbench** geschrieben. Die Spiel-APIs wurden gegen die offiziellen Vanilla-Skripte
-(Reforger 1.9) geprüft, kompiliert wurde aber noch nichts. Rechnet mit ein bis zwei Runden Fehlerkorrektur.
+## 1. Open the project
 
-## 1. Projekt öffnen
+**Option A – open directly**
+1. Start Arma Reforger Tools → *Add Existing* → select `TFP_MedicalMenu/addon.gproj`.
+2. If the project file is rejected, use option B.
 
-**Variante A – direkt öffnen**
-1. Arma Reforger Tools starten → *Add Existing* → `TFP_MedicalMenu/addon.gproj` auswählen.
-2. Falls die Projektdatei abgelehnt wird, Variante B nehmen.
+**Option B – new project, copy files in**
+1. Arma Reforger Tools → *Create New Project* → name `TFP_MedicalMenu`.
+2. Copy the `Configs`, `UI` and `scripts` folders from this repo into the new project folder.
+3. Restart Workbench so the resources get registered.
 
-**Variante B – neues Projekt, Dateien reinkopieren**
-1. Arma Reforger Tools → *Create New Project* → Name `TFP_MedicalMenu`.
-2. Die Ordner `Configs`, `UI` und `scripts` aus diesem Repo in den neuen Projektordner kopieren.
-3. Workbench neu starten, damit die Ressourcen registriert werden.
+## 2. Compile scripts
 
-## 2. Skripte kompilieren
+1. Open the Script Editor (`F7` = compile).
+2. Copy errors from the **Log Console** (including file name and line).
 
-1. Script Editor öffnen (`F7` = Compile).
-2. Fehler aus dem **Log/Console**-Fenster kopieren und an Claude schicken (inklusive Dateiname und Zeile).
+## 3. Check the layout
 
-## 3. Layout prüfen
+The layout was written by hand. Open `UI/layouts/TFP_MedicalMenu/TFP_MedicalMenu.layout` in the Layout Editor.
+If it renders cleanly (dark panel, title, two empty columns), it is fine.
 
-Das Layout wurde von Hand geschrieben. Öffnet `UI/layouts/TFP_MedicalMenu/TFP_MedicalMenu.layout` im Layout
-Editor. Wenn es dort sauber angezeigt wird (dunkles Panel, Titel, zwei leere Spalten), passt es.
-Falls der Editor meckert, die Meldung schicken.
+## 4. Test in game (local, single player)
 
-## 4. Im Spiel testen (lokal, ein Spieler)
+1. World Editor → open a test world (e.g. a Game Master world such as `GM_Arland`) → **Play**.
+2. Spawn an AI soldier next to you via Game Master and wound it (e.g. shoot it in the leg).
+3. Carry bandages, a tourniquet, saline and morphine yourself.
+4. Look at the AI → **"Open Medical Menu"**.
 
-1. World Editor → eine Testwelt öffnen (z. B. `GM_Arland` / eine Game-Master-Welt) → **Play**.
-2. Im Game Master einen KI-Soldaten neben euch spawnen und verwunden (z. B. Schaden per GM-Attribut oder anschießen).
-3. Selbst Bandagen, Tourniquet, Kochsalz und Morphin im Inventar haben.
-4. KI anschauen → **„Medizinisches Menü öffnen“**.
+Checklist:
 
-Checkliste:
+- [ ] The action appears on the wounded character and is called "Open Medical Menu".
+- [ ] The menu opens and the mouse cursor is visible.
+- [ ] The left column lists 7 body parts with %, bleeding ones are marked `BLEEDING`.
+- [ ] For a bleeding body part, the right column lists bandage/tourniquet with count.
+- [ ] Clicking a bandage: item goes into hand, treatment animation plays, bleeding stops.
+- [ ] The bandage is gone from the inventory afterwards.
+- [ ] Apply a tourniquet and remove it again with "Remove tourniquet" (it returns to the inventory).
+- [ ] Saline and morphine work.
+- [ ] Walking away (> 3 m) closes the menu with a hint.
+- [ ] `ESC` closes the menu.
 
-- [ ] Aktion erscheint am verwundeten Charakter und heißt „Medizinisches Menü öffnen“.
-- [ ] Menü öffnet sich, Mauszeiger ist sichtbar.
-- [ ] Links stehen 7 Körperteile mit %, blutende sind mit `BLUTET` markiert.
-- [ ] Beim blutenden Körperteil stehen rechts Bandage/Tourniquet mit Anzahl.
-- [ ] Klick auf Bandage: Item kommt in die Hand, Heil-Animation am Patienten läuft, Blutung stoppt.
-- [ ] Die Bandage ist danach aus dem Inventar verschwunden.
-- [ ] Tourniquet anlegen und mit „Tourniquet abnehmen“ wieder entfernen (es landet wieder im Inventar).
-- [ ] Kochsalz und Morphin funktionieren.
-- [ ] Wegrennen (> 3 m) schließt das Menü mit Hinweis.
-- [ ] `ESC` schließt das Menü.
+## 5. Multiplayer test (important!)
 
-## 5. Multiplayer testen (wichtig!)
+The critical part is whether the action is replicated correctly from client to server.
 
-Der kritische Punkt ist, ob die Aktion vom Client korrekt zum Server repliziert wird.
+1. Workbench → *Play* → **Peer Tool** (local server and client), or a dedicated server with the mod.
+2. Two players: one wounded, the other treats via the menu.
+3. Check: does the patient see the treatment? Does the bleeding stop for the patient and on the server?
 
-1. Workbench → *Play* → **Peer Tool** (lokaler Server und Client) oder einen eigenen Dedicated Server mit dem Mod.
-2. Zwei Spieler: einer verwundet, der andere behandelt über das Menü.
-3. Prüfen: Sieht der Patient die Behandlung? Stoppt die Blutung auch beim Patienten und auf dem Server?
+If single player works but multiplayer does not, the cause is most likely
+`TFP_MedicalTreatment.PerformUserAction` (`ActionsPerformerComponent.PerformAction`). In that case we add our
+own server RPC via `SCR_PlayerController` (the same approach ACE uses).
 
-Wenn im Singleplayer alles geht, im Multiplayer aber nicht, liegt es sehr wahrscheinlich an
-`TFP_MedicalTreatment.PerformUserAction` (`ActionsPerformerComponent.PerformAction`). Dann bauen wir
-einen eigenen Server-RPC über den `SCR_PlayerController`. ACE macht das genauso.
+## Known limitations (prototype)
 
-## Bekannte Einschränkungen (Prototyp)
-
-- Nur für **andere** Charaktere. Für sich selbst gibt es ja schon das Vanilla-Inventar.
-- Die Aktion erscheint nur, wenn der Patient verletzt ist. Diese Bedingung stammt aus der Vanilla-Aktion „Verwundeten untersuchen“.
-- Brüche werden noch nicht angezeigt.
-- Texte sind fest auf Deutsch, Körperteil- und Itemnamen kommen aus der Spiel-Lokalisierung.
-- Das Menü ist bewusst schlicht gehalten: Es nutzt Vanilla-Textbuttons und hat noch keine Körpergrafik.
+- Only for **other** characters; self-treatment is already covered by the vanilla inventory.
+- The action only shows when the patient is injured (condition inherited from vanilla "Inspect casualty").
+- Fractures are not shown yet.
+- UI texts are hard-coded English; body part and item names come from the game's localization.
+- The menu is intentionally plain: vanilla text buttons, no body graphic yet.

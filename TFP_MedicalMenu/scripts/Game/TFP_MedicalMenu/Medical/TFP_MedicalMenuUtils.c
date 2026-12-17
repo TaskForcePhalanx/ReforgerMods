@@ -44,7 +44,7 @@ class TFP_MedicalItemEntry
 //! Static helpers for the medical menu
 class TFP_MedicalMenuUtils
 {
-	static const string ACTION_NAME = "Medizinisches Menü öffnen";
+	static const string ACTION_NAME = "Open Medical Menu";
 
 	//! Max distance in meters between medic and patient
 	static const float MAX_DISTANCE = 3.0;
@@ -95,7 +95,7 @@ class TFP_MedicalMenuUtils
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Text for one body part button, e.g. "Linkes Bein  62%  | BLUTET | Tourniquet"
+	//! Text for one body part button, e.g. "Left leg  62%  | BLEEDING | Tourniquet"
 	static string GetBodyPartLabel(SCR_CharacterDamageManagerComponent damageMan, ECharacterHitZoneGroup group)
 	{
 		string label = GetBodyPartName(group);
@@ -103,13 +103,13 @@ class TFP_MedicalMenuUtils
 		label += "  " + health.ToString() + "%";
 
 		if (IsBleeding(damageMan, group))
-			label += "  | BLUTET";
+			label += "  | BLEEDING";
 
 		if (damageMan.GetGroupTourniquetted(group))
 			label += "  | Tourniquet";
 
 		if (damageMan.GetGroupIsBeingHealed(group))
-			label += "  | wird behandelt";
+			label += "  | being treated";
 
 		return label;
 	}
@@ -124,15 +124,15 @@ class TFP_MedicalMenuUtils
 		if (playerId > 0)
 			summary = GetGame().GetPlayerManager().GetPlayerName(playerId);
 		else
-			summary = "KI-Soldat";
+			summary = "AI soldier";
 
 		CharacterControllerComponent controller = target.GetCharacterController();
 		if (controller && controller.GetLifeState() == ECharacterLifeState.DEAD)
-			summary += "  |  TOT";
+			summary += "  |  DEAD";
 		else if (controller && controller.IsUnconscious())
-			summary += "  |  BEWUSSTLOS";
+			summary += "  |  UNCONSCIOUS";
 		else
-			summary += "  |  bei Bewusstsein";
+			summary += "  |  conscious";
 
 		SCR_CharacterDamageManagerComponent damageMan = GetDamageManager(target);
 		if (damageMan)
@@ -141,11 +141,11 @@ class TFP_MedicalMenuUtils
 			if (blood)
 			{
 				int bloodPercent = Math.Round(blood.GetHealthScaled() * 100);
-				summary += "  |  Blut: " + bloodPercent.ToString() + "%";
+				summary += "  |  Blood: " + bloodPercent.ToString() + "%";
 			}
 
 			if (damageMan.IsBleeding())
-				summary += "  |  BLUTET";
+				summary += "  |  BLEEDING";
 		}
 
 		return summary;
@@ -157,27 +157,27 @@ class TFP_MedicalMenuUtils
 	{
 		if (!user || !target || user == target)
 		{
-			reason = "Kein Patient";
+			reason = "No patient";
 			return false;
 		}
 
 		CharacterControllerComponent userController = user.GetCharacterController();
 		if (!userController || userController.GetLifeState() != ECharacterLifeState.ALIVE)
 		{
-			reason = "Du bist nicht handlungsfähig";
+			reason = "You are incapacitated";
 			return false;
 		}
 
 		CharacterControllerComponent targetController = target.GetCharacterController();
 		if (!targetController || targetController.GetLifeState() == ECharacterLifeState.DEAD)
 		{
-			reason = "Patient ist tot";
+			reason = "Patient is dead";
 			return false;
 		}
 
 		if (vector.Distance(user.GetOrigin(), target.GetOrigin()) > MAX_DISTANCE)
 		{
-			reason = "Patient ist zu weit entfernt";
+			reason = "Patient is too far away";
 			return false;
 		}
 
@@ -258,7 +258,7 @@ class TFP_MedicalMenuUtils
 		if (itemComp && itemComp.GetAttributes() && itemComp.GetAttributes().GetUIInfo())
 			return WidgetManager.Translate(itemComp.GetAttributes().GetUIInfo().GetName());
 
-		return "Unbekanntes Item";
+		return "Unknown item";
 	}
 
 	//------------------------------------------------------------------------------------------------

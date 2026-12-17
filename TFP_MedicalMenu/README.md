@@ -1,45 +1,45 @@
-# TFP Medical Menu (Prototyp)
+# TFP Medical Menu (prototype)
 
-Medizinisches Menü wie in ACE3: Man sieht die Wunden eines **anderen** Spielers und behandelt sie
-direkt aus dem eigenen Inventar. Man muss vorher nicht manuell eine Bandage o. Ä. in die Hand nehmen.
+ACE3-style medical menu: see the wounds of **another** player and treat them directly from your own inventory,
+without having to manually take a bandage or similar item into your hand first.
 
-## Bedienung
+## Usage
 
-1. Verwundeten Mitspieler (oder KI) anschauen.
-2. Aktion **„Medizinisches Menü öffnen“** ausführen. Das ist die bisherige Vanilla-Aktion
-   „Verwundeten untersuchen“, die beim Verwundeten ohnehin erscheint.
-3. Links ein Körperteil wählen. Angezeigt werden Zustand in %, `BLUTET`, `Tourniquet` und `wird behandelt`.
-4. Rechts erscheinen alle Items aus dem eigenen Inventar, die dort anwendbar sind. Ein Klick startet die Behandlung.
-5. Bei angelegtem Tourniquet gibt es zusätzlich **„Tourniquet abnehmen“**.
-6. `ESC` schließt das Menü. Es schließt sich auch automatisch, wenn der Patient weiter als 3 m entfernt oder tot ist.
+1. Look at a wounded teammate (or AI).
+2. Perform the **"Open Medical Menu"** action. It replaces the vanilla "Inspect casualty" action, which already
+   shows up on wounded characters.
+3. Select a body part on the left. It shows health in %, `BLEEDING`, `Tourniquet` and `being treated`.
+4. The right column lists every item in your inventory that can be applied to that body part. Click one to treat.
+5. If a tourniquet is applied, there is also a **"Remove tourniquet"** button.
+6. `ESC` closes the menu. It also closes automatically if the patient is more than 3 m away or dead.
 
-## Wie es funktioniert
+## How it works
 
-Der Mod baut **keine eigene Heil-Logik**, sondern macht automatisch genau das, was ein Spieler sonst von Hand macht:
+The mod contains **no healing logic of its own**. It automates exactly what a player would do by hand:
 
-1. Das gewählte Item wird über den Vanilla-`SCR_GadgetManagerComponent` in die linke Hand genommen.
-2. Danach führt der Mod die passende Vanilla-Behandlungsaktion am Patienten aus (`SCR_BandageUserAction`,
-   `SCR_TourniquetUserAction`, `SCR_SalineBagUserAction`, `SCR_MorphineUserAction`, …). Das läuft über den
-   `ActionsPerformerComponent` des Sanitäters, also denselben Weg wie das Drücken der Aktionstaste.
+1. The selected item is taken into the left hand via the vanilla `SCR_GadgetManagerComponent`.
+2. The matching vanilla treatment action on the patient is performed (`SCR_BandageUserAction`,
+   `SCR_TourniquetUserAction`, `SCR_SalineBagUserAction`, `SCR_MorphineUserAction`, ...) through the medic's
+   `ActionsPerformerComponent`, i.e. the same path as pressing the action key.
 
-Dadurch bleiben Animationen, Behandlungsdauer, Sanitäter-Bonus, Server-Prüfung und Replikation aus Vanilla erhalten.
-Mods, die diese Aktionen erweitern (z. B. ACE Medical), sollten automatisch mitgehen.
+Animations, treatment duration, medic bonus, server checks and replication therefore stay vanilla.
+Mods that extend these actions (e.g. ACE Medical) should work along automatically.
 
-Es werden **keine Prefabs überschrieben**: Die Vanilla-Aktion „Verwundeten untersuchen“ wird per `modded class` umgeleitet.
+**No prefabs are overridden**: the vanilla "Inspect casualty" action is redirected via `modded class`.
 
-## Dateien
+## Files
 
-| Datei | Zweck |
+| File | Purpose |
 | --- | --- |
-| `addon.gproj` | Projektdatei, Abhängigkeit: Arma Reforger (`58D0FB3206B6F859`) |
-| `Configs/System/chimeraMenus.conf` | Registriert das Menü (Layout + Klasse) |
-| `UI/layouts/TFP_MedicalMenu/TFP_MedicalMenu.layout` | Menü-Layout (Panel, zwei Spalten, Statuszeilen) |
-| `scripts/.../UI/TFP_MedicalMenu.c` | Menü-Logik |
-| `scripts/.../Medical/TFP_MedicalTreatment.c` | Item in die Hand nehmen und Vanilla-Aktion ausführen |
-| `scripts/.../Medical/TFP_MedicalMenuUtils.c` | Zustände auslesen, passende Items und Aktionen finden |
-| `scripts/.../UserActions/SCR_InspectCasualtyUserAction.c` | „Verwundeten untersuchen“ öffnet jetzt das Menü |
-| `scripts/.../UserActions/SCR_HealingUserAction.c` | Getter für den Consumable-Typ der Vanilla-Aktionen |
+| `addon.gproj` | Project file, dependency: Arma Reforger (`58D0FB3206B6F859`) |
+| `Configs/System/chimeraMenus.conf` | Registers the menu (layout + class) |
+| `UI/layouts/TFP_MedicalMenu/TFP_MedicalMenu.layout` | Menu layout (panel, two columns, status lines) |
+| `scripts/.../UI/TFP_MedicalMenu.c` | Menu logic |
+| `scripts/.../Medical/TFP_MedicalTreatment.c` | Takes the item in hand and performs the vanilla action |
+| `scripts/.../Medical/TFP_MedicalMenuUtils.c` | Reads patient state, finds applicable items and actions |
+| `scripts/.../UserActions/SCR_InspectCasualtyUserAction.c` | "Inspect casualty" now opens the menu |
+| `scripts/.../UserActions/SCR_HealingUserAction.c` | Getter for the consumable type of vanilla actions |
 
-Geschrieben gegen die Vanilla-Skripte von **Reforger 1.9.0.47**.
+Written against the vanilla scripts of **Reforger 1.9.0.47**.
 
-Das Testen ist in [TESTING.md](TESTING.md) beschrieben.
+For testing see [TESTING.md](TESTING.md).

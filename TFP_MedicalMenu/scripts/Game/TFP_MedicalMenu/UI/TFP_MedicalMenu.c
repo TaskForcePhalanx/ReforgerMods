@@ -71,7 +71,7 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		TFP_MedicalTreatment.GetOnFeedback().Insert(OnTreatmentFeedback);
 
 		m_eSelectedGroup = SelectDefaultGroup();
-		SetFeedback("Körperteil wählen, dann Item anklicken", true);
+		SetFeedback("Select a body part, then click an item", true);
 		Refresh(true);
 	}
 
@@ -99,7 +99,7 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		string reason;
 		if (!TFP_MedicalMenuUtils.CanTreat(m_User, m_Target, reason))
 		{
-			SCR_HintManagerComponent.ShowCustomHint(reason, "Medizinisches Menü", 3);
+			SCR_HintManagerComponent.ShowCustomHint(reason, "Medical Menu", 3);
 			Close();
 			return;
 		}
@@ -198,18 +198,18 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		m_mItemButtons.Clear();
 		m_RemoveTourniquetButton = null;
 
-		CreateLabel(m_wItemList, "Behandlung: " + TFP_MedicalMenuUtils.GetBodyPartName(m_eSelectedGroup));
+		CreateLabel(m_wItemList, "Treat: " + TFP_MedicalMenuUtils.GetBodyPartName(m_eSelectedGroup));
 
 		if (damageMan.GetGroupTourniquetted(m_eSelectedGroup))
 		{
-			m_RemoveTourniquetButton = CreateButton(m_wItemList, "Tourniquet abnehmen");
+			m_RemoveTourniquetButton = CreateButton(m_wItemList, "Remove tourniquet");
 			if (m_RemoveTourniquetButton)
 				m_RemoveTourniquetButton.m_OnClicked.Insert(OnRemoveTourniquetClicked);
 		}
 
 		if (items.IsEmpty())
 		{
-			CreateLabel(m_wItemList, "Keine passenden Items im Inventar");
+			CreateLabel(m_wItemList, "No applicable items in inventory");
 			return;
 		}
 

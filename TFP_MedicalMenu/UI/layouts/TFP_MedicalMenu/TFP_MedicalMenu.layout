@@ -52,7 +52,7 @@ FrameWidgetClass {
        Slot LayoutSlot "{151EADE2211FD66E}" {
         Padding 0 0 0 6
        }
-       Text "Medizinisches Menü"
+       Text "Medical Menu"
        Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt"
        "Font Size" 32
        "Min Font Size" 32
@@ -104,7 +104,7 @@ FrameWidgetClass {
        Name "Hint"
        Slot LayoutSlot "{55F027777F201DB7}" {
        }
-       Text "[ESC] Schließen"
+       Text "[ESC] Close"
        Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
        "Font Size" 16
        "Min Font Size" 16

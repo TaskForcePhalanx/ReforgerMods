@@ -49,7 +49,7 @@ class TFP_MedicalTreatment
 	{
 		if (s_Pending)
 		{
-			Feedback("Es läuft bereits eine Behandlung", false);
+			Feedback("A treatment is already in progress", false);
 			return;
 		}
 
@@ -62,14 +62,14 @@ class TFP_MedicalTreatment
 
 		if (!item || !TFP_MedicalMenuUtils.IsApplicable(item, user, target, group))
 		{
-			Feedback("Dieses Item kann hier nicht angewendet werden", false);
+			Feedback("This item cannot be applied here", false);
 			return;
 		}
 
 		SCR_CharacterControllerComponent controller = SCR_CharacterControllerComponent.Cast(user.GetCharacterController());
 		if (!controller || controller.IsUsingItem())
 		{
-			Feedback("Du bist gerade beschäftigt", false);
+			Feedback("You are busy", false);
 			return;
 		}
 
@@ -103,12 +103,12 @@ class TFP_MedicalTreatment
 		SCR_TourniquetUserAction action = TFP_MedicalMenuUtils.FindTourniquetAction(target, group);
 		if (!action || !action.CanBePerformed(user))
 		{
-			Feedback("Tourniquet kann nicht entfernt werden", false);
+			Feedback("Tourniquet cannot be removed", false);
 			return;
 		}
 
 		if (PerformUserAction(user, action))
-			Feedback("Tourniquet wird entfernt", true);
+			Feedback("Removing tourniquet", true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -123,7 +123,7 @@ class TFP_MedicalTreatment
 		SCR_GadgetManagerComponent gadgetManager = SCR_GadgetManagerComponent.GetGadgetManager(m_User);
 		if (!gadgetManager)
 		{
-			Finish("Kein Gadget-Manager gefunden", false);
+			Finish("No gadget manager found", false);
 			return;
 		}
 
@@ -131,7 +131,7 @@ class TFP_MedicalTreatment
 		GetGame().GetCallqueue().CallLater(OnEquipTimeout, EQUIP_TIMEOUT_MS);
 
 		gadgetManager.SetGadgetMode(m_Item, EGadgetMode.IN_HAND);
-		Feedback("Nehme " + TFP_MedicalMenuUtils.GetItemName(m_Item) + " in die Hand ...", true);
+		Feedback("Taking " + TFP_MedicalMenuUtils.GetItemName(m_Item) + " in hand ...", true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -148,7 +148,7 @@ class TFP_MedicalTreatment
 	protected void OnEquipTimeout()
 	{
 		CleanupEquipWait();
-		Finish("Item konnte nicht in die Hand genommen werden", false);
+		Finish("Could not take the item in hand", false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -172,7 +172,7 @@ class TFP_MedicalTreatment
 		SCR_HealingUserAction action = TFP_MedicalMenuUtils.FindHealingAction(m_Target, m_eGroup, m_eType);
 		if (!action)
 		{
-			Finish("Keine passende Behandlungsaktion am Patienten gefunden", false);
+			Finish("No matching treatment action found on the patient", false);
 			return;
 		}
 
@@ -187,7 +187,7 @@ class TFP_MedicalTreatment
 
 			string cannotReason = action.GetCannotPerformReason();
 			if (cannotReason.IsEmpty())
-				cannotReason = "Behandlung aktuell nicht möglich";
+				cannotReason = "Treatment currently not possible";
 			else
 				cannotReason = WidgetManager.Translate(cannotReason);
 
@@ -197,7 +197,7 @@ class TFP_MedicalTreatment
 
 		if (!PerformUserAction(m_User, action))
 		{
-			Finish("Aktion konnte nicht ausgeführt werden", false);
+			Finish("Action could not be performed", false);
 			return;
 		}
 
