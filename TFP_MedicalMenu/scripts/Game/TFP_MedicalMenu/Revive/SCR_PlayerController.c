@@ -53,7 +53,7 @@ modded class SCR_PlayerController : PlayerController
 			return;
 		}
 
-		SCR_CharacterDamageManagerComponent damageManager = TFP_ReviveUtils.GetDamageManager(Replication.FindItem(patientId));
+		SCR_CharacterDamageManagerComponent damageManager = TFP_ReviveUtils.GetDamageManager(SCR_ChimeraCharacter.Cast(Replication.FindItem(patientId)));
 		if (!damageManager || !damageManager.TFP_Revive(reason))
 		{
 			TFP_SendReviveFeedback("Revive failed: " + reason, false);
