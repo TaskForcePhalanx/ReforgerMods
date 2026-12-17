@@ -4,7 +4,11 @@ enum TFP_EArsenalRequest
 {
 	EQUIP,	//!< Put the item into its slot, replacing whatever is there (weapons and clothing)
 	ADD,	//!< Add one more of the item to the inventory
-	REMOVE	//!< Remove one of the item from the inventory
+	REMOVE,	//!< Remove one of the item from the inventory
+	ADD_TO_CONTAINER,		//!< Add one to a worn container (target = TFP_EArsenalContainer)
+	REMOVE_FROM_CONTAINER,	//!< Remove one from a worn container (target = TFP_EArsenalContainer)
+	ATTACH,					//!< Attach to a weapon (target = TFP_EArsenalCategory of the weapon, slot = attachment slot id)
+	DETACH					//!< Remove the attachment in that slot (catalogIndex is ignored)
 }
 
 //------------------------------------------------------------------------------------------------
@@ -17,6 +21,9 @@ class TFP_ArsenalServer
 
 	//! Running equip operations, kept alive until their callbacks are done
 	protected static ref array<ref TFP_ArsenalEquipOperation> s_aRunningOperations = {};
+
+	//! Running loadout applications
+	protected static ref array<ref TFP_ArsenalLoadoutApplier> s_aLoadoutAppliers = {};
 
 	//------------------------------------------------------------------------------------------------
 	//! \return Arsenal component for a replicated arsenal entity id
@@ -102,27 +109,20 @@ class TFP_ArsenalServer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Player takes/removes an item
-	static void HandleItemRequest(notnull SCR_PlayerController playerController, RplId arsenalId, int catalogIndex, TFP_EArsenalRequest request)
+	//! Player takes/removes an item.
+	//! \param[in] target container (ADD_TO_CONTAINER/REMOVE_FROM_CONTAINER) or weapon category (ATTACH/DETACH)
+	//! \param[in] slot attachment slot id (ATTACH/DETACH)
+	static void HandleItemRequest(notnull SCR_PlayerController playerController, RplId arsenalId, int catalogIndex, TFP_EArsenalRequest request, int target, int slot)
 	{
-		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(playerController.GetControlledEntity());
-		if (!character)
+		SCR_ChimeraCharacter character;
+		SCR_ArsenalComponent arsenal;
+		SCR_InventoryStorageManagerComponent manager;
+		if (!CheckUser(playerController, arsenalId, character, arsenal, manager))
 			return;
 
-		CharacterControllerComponent controller = character.GetCharacterController();
-		if (!controller || controller.GetLifeState() != ECharacterLifeState.ALIVE)
-			return;
-
-		SCR_ArsenalComponent arsenal = FindArsenal(arsenalId);
-		if (!arsenal || !arsenal.TFP_IsEnabled())
+		if (request == TFP_EArsenalRequest.DETACH)
 		{
-			playerController.TFP_Arsenal_SendFeedback("Arsenal not available", false);
-			return;
-		}
-
-		if (vector.Distance(character.GetOrigin(), arsenal.GetOwner().GetOrigin()) > MAX_DISTANCE)
-		{
-			playerController.TFP_Arsenal_SendFeedback("Too far away from the arsenal", false);
+			Detach(playerController, character, manager, target, slot);
 			return;
 		}
 
@@ -137,10 +137,6 @@ class TFP_ArsenalServer
 			return;
 		}
 
-		SCR_InventoryStorageManagerComponent manager = SCR_InventoryStorageManagerComponent.Cast(character.FindComponent(SCR_InventoryStorageManagerComponent));
-		if (!manager)
-			return;
-
 		switch (request)
 		{
 			case TFP_EArsenalRequest.EQUIP:
@@ -154,7 +150,48 @@ class TFP_ArsenalServer
 			case TFP_EArsenalRequest.REMOVE:
 				Remove(playerController, manager, entry);
 				break;
+
+			case TFP_EArsenalRequest.ADD_TO_CONTAINER:
+				AddToContainer(playerController, character, manager, entry, target);
+				break;
+
+			case TFP_EArsenalRequest.REMOVE_FROM_CONTAINER:
+				RemoveFromContainer(playerController, character, manager, entry, target);
+				break;
+
+			case TFP_EArsenalRequest.ATTACH:
+				Attach(playerController, character, manager, entry, target, slot);
+				break;
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Common checks for every player request: alive character, enabled arsenal in reach
+	static bool CheckUser(notnull SCR_PlayerController playerController, RplId arsenalId, out SCR_ChimeraCharacter character, out SCR_ArsenalComponent arsenal, out SCR_InventoryStorageManagerComponent manager)
+	{
+		character = SCR_ChimeraCharacter.Cast(playerController.GetControlledEntity());
+		if (!character)
+			return false;
+
+		CharacterControllerComponent controller = character.GetCharacterController();
+		if (!controller || controller.GetLifeState() != ECharacterLifeState.ALIVE)
+			return false;
+
+		arsenal = FindArsenal(arsenalId);
+		if (!arsenal || !arsenal.TFP_IsEnabled())
+		{
+			playerController.TFP_Arsenal_SendFeedback("Arsenal not available", false);
+			return false;
+		}
+
+		if (vector.Distance(character.GetOrigin(), arsenal.GetOwner().GetOrigin()) > MAX_DISTANCE)
+		{
+			playerController.TFP_Arsenal_SendFeedback("Too far away from the arsenal", false);
+			return false;
+		}
+
+		manager = SCR_InventoryStorageManagerComponent.Cast(character.FindComponent(SCR_InventoryStorageManagerComponent));
+		return manager != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -205,17 +242,22 @@ class TFP_ArsenalServer
 			return;
 		}
 
-		Resource resource = Resource.Load(entry.m_sPrefab);
-		if (!resource || !resource.IsValid())
-			return;
+		TFP_ArsenalEquipOperation operation = PrepareEquip(playerController, character, manager, entry, false);
+		if (operation)
+			operation.Run();
+	}
 
-		EntitySpawnParams params = new EntitySpawnParams();
-		params.TransformMode = ETransformMode.WORLD;
-		params.Transform[3] = character.GetOrigin() + Vector(0, 1, 0);
+	//------------------------------------------------------------------------------------------------
+	//! Spawn the item and prepare (not start) the operation that puts it into its slot.
+	//! \return null if the item cannot be equipped. Call Run() on the result.
+	static TFP_ArsenalEquipOperation PrepareEquip(SCR_PlayerController playerController, SCR_ChimeraCharacter character, SCR_InventoryStorageManagerComponent manager, TFP_ArsenalCatalogEntry entry, bool silent)
+	{
+		if (!TFP_ArsenalCategoryHelper.IsEquipCategory(entry.m_eCategory))
+			return null;
 
-		IEntity newItem = GetGame().SpawnEntityPrefab(resource, character.GetWorld(), params);
+		IEntity newItem = SpawnNearby(character, entry.m_sPrefab);
 		if (!newItem)
-			return;
+			return null;
 
 		BaseInventoryStorageComponent storage;
 		int slotId = -1;
@@ -224,14 +266,148 @@ class TFP_ArsenalServer
 
 		if (!FindTargetSlot(character, manager, newItem, storage, slotId, oldItem, moveContents))
 		{
-			playerController.TFP_Arsenal_SendFeedback("No slot for %1", false, entry.m_sName);
+			if (!silent)
+				playerController.TFP_Arsenal_SendFeedback("No slot for %1", false, entry.m_sName);
+
 			RplComponent.DeleteRplEntity(newItem, false);
-			return;
+			return null;
 		}
 
 		TFP_ArsenalEquipOperation operation = new TFP_ArsenalEquipOperation();
 		s_aRunningOperations.Insert(operation);
-		operation.Start(playerController, manager, storage, slotId, newItem, oldItem, moveContents, entry.m_sName);
+		operation.Init(playerController, manager, storage, slotId, newItem, oldItem, moveContents, entry.m_sName, silent);
+		return operation;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static IEntity SpawnNearby(IEntity character, ResourceName prefab)
+	{
+		Resource resource = Resource.Load(prefab);
+		if (!resource || !resource.IsValid())
+			return null;
+
+		EntitySpawnParams params = new EntitySpawnParams();
+		params.TransformMode = ETransformMode.WORLD;
+		params.Transform[3] = character.GetOrigin() + Vector(0, 1, 0);
+
+		return GetGame().SpawnEntityPrefab(resource, character.GetWorld(), params);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Add one item to a worn container. \return true on success
+	static bool AddToContainerSilent(SCR_InventoryStorageManagerComponent manager, IEntity character, ResourceName prefab, int container, int count = 1)
+	{
+		if (container < 0 || container > TFP_EArsenalContainer.BACKPACK)
+			return false;
+
+		array<BaseInventoryStorageComponent> storages = {};
+		TFP_ArsenalGear.GetStorages(TFP_ArsenalGear.GetContainerEntity(character, container), storages);
+		foreach (BaseInventoryStorageComponent storage : storages)
+		{
+			if (!manager.CanInsertResourceInStorage(prefab, storage))
+				continue;
+
+			if (manager.TrySpawnPrefabToStorage(prefab, storage, -1, EStoragePurpose.PURPOSE_ANY, null, count))
+				return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void AddToContainer(SCR_PlayerController playerController, SCR_ChimeraCharacter character, SCR_InventoryStorageManagerComponent manager, TFP_ArsenalCatalogEntry entry, int container)
+	{
+		if (!TFP_ArsenalGear.GetContainerEntity(character, container))
+		{
+			playerController.TFP_Arsenal_SendFeedback("You do not wear that container", false);
+			return;
+		}
+
+		if (!AddToContainerSilent(manager, character, entry.m_sPrefab, container))
+		{
+			playerController.TFP_Arsenal_SendFeedback("No space for %1", false, entry.m_sName);
+			return;
+		}
+
+		playerController.TFP_Arsenal_SendFeedback("Added %1", true, entry.m_sName);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void RemoveFromContainer(SCR_PlayerController playerController, SCR_ChimeraCharacter character, SCR_InventoryStorageManagerComponent manager, TFP_ArsenalCatalogEntry entry, int container)
+	{
+		array<IEntity> items = {};
+		TFP_ArsenalGear.GetContainerItems(character, container, items);
+		foreach (IEntity item : items)
+		{
+			if (TFP_ArsenalGear.GetPrefab(item) != entry.m_sPrefab)
+				continue;
+
+			if (manager.TryDeleteItem(item))
+				playerController.TFP_Arsenal_SendFeedback("Removed %1", true, entry.m_sName);
+			else
+				playerController.TFP_Arsenal_SendFeedback("Could not remove %1", false, entry.m_sName);
+
+			return;
+		}
+
+		playerController.TFP_Arsenal_SendFeedback("%1 is not in that container", false, entry.m_sName);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Attach an item to the weapon of the given category.
+	protected static void Attach(SCR_PlayerController playerController, SCR_ChimeraCharacter character, SCR_InventoryStorageManagerComponent manager, TFP_ArsenalCatalogEntry entry, int weaponCategory, int slotId)
+	{
+		TFP_ArsenalEquipOperation operation = PrepareAttach(playerController, character, manager, TFP_ArsenalGear.GetWeaponOfCategory(character, weaponCategory), entry, slotId, false);
+		if (operation)
+			operation.Run();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! \return prepared (not started) operation that attaches the item, or null if it does not fit
+	static TFP_ArsenalEquipOperation PrepareAttach(SCR_PlayerController playerController, SCR_ChimeraCharacter character, SCR_InventoryStorageManagerComponent manager, IEntity weapon, TFP_ArsenalCatalogEntry entry, int slotId, bool silent)
+	{
+		BaseInventoryStorageComponent storage = TFP_ArsenalGear.GetAttachmentStorage(weapon);
+		if (!storage || !storage.GetSlot(slotId))
+		{
+			if (!silent)
+				playerController.TFP_Arsenal_SendFeedback("No weapon to attach to", false);
+
+			return null;
+		}
+
+		if (!manager.CanInsertResourceInStorage(entry.m_sPrefab, storage, slotId))
+		{
+			if (!silent)
+				playerController.TFP_Arsenal_SendFeedback("%1 does not fit there", false, entry.m_sName);
+
+			return null;
+		}
+
+		IEntity newItem = SpawnNearby(character, entry.m_sPrefab);
+		if (!newItem)
+			return null;
+
+		TFP_ArsenalEquipOperation operation = new TFP_ArsenalEquipOperation();
+		s_aRunningOperations.Insert(operation);
+		operation.Init(playerController, manager, storage, slotId, newItem, storage.GetSlot(slotId).GetAttachedEntity(), false, entry.m_sName, silent);
+		return operation;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void Detach(SCR_PlayerController playerController, SCR_ChimeraCharacter character, SCR_InventoryStorageManagerComponent manager, int weaponCategory, int slotId)
+	{
+		BaseInventoryStorageComponent storage = TFP_ArsenalGear.GetAttachmentStorage(TFP_ArsenalGear.GetWeaponOfCategory(character, weaponCategory));
+		if (!storage || !storage.GetSlot(slotId))
+			return;
+
+		IEntity attached = storage.GetSlot(slotId).GetAttachedEntity();
+		if (!attached)
+			return;
+
+		if (manager.TryDeleteItem(attached))
+			playerController.TFP_Arsenal_SendFeedback("Attachment removed", true);
+		else
+			playerController.TFP_Arsenal_SendFeedback("Could not remove the attachment", false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -334,6 +510,78 @@ class TFP_ArsenalServer
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Player loads a loadout (lines come from the client: validated here)
+	static void HandleLoadoutApply(notnull SCR_PlayerController playerController, RplId arsenalId, string name, array<string> lines)
+	{
+		SCR_ChimeraCharacter character;
+		SCR_ArsenalComponent arsenal;
+		SCR_InventoryStorageManagerComponent manager;
+		if (!CheckUser(playerController, arsenalId, character, arsenal, manager))
+			return;
+
+		TFP_ArsenalCatalog catalog = TFP_ArsenalCatalog.GetInstance();
+		if (!catalog)
+			return;
+
+		if (!TFP_ArsenalLoadout.Validate(lines))
+		{
+			playerController.TFP_Arsenal_SendFeedback("Invalid loadout", false);
+			return;
+		}
+
+		TFP_ArsenalLoadoutApplier applier = new TFP_ArsenalLoadoutApplier();
+		s_aLoadoutAppliers.Insert(applier);
+		applier.Start(playerController, character, manager, arsenal, catalog, TFP_ArsenalLoadout.SanitizeName(name), lines);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void OnLoadoutApplierFinished(TFP_ArsenalLoadoutApplier applier)
+	{
+		GetGame().GetCallqueue().CallLater(ReleaseApplier, 0, false, applier);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ReleaseApplier(TFP_ArsenalLoadoutApplier applier)
+	{
+		s_aLoadoutAppliers.RemoveItem(applier);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Player shares a loadout with everybody on the server
+	static void HandleShare(notnull SCR_PlayerController playerController, string name, array<string> lines)
+	{
+		int playerId = playerController.GetPlayerId();
+		string author = GetGame().GetPlayerManager().GetPlayerName(playerId);
+		if (!TFP_SharedLoadouts.Add_S(author, playerId, name, lines))
+		{
+			playerController.TFP_Arsenal_SendFeedback("Could not share the loadout", false);
+			return;
+		}
+
+		playerController.TFP_Arsenal_SendFeedback("Loadout shared with the server", true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Only the author or a Game Master can remove a shared loadout
+	static void HandleSharedDelete(notnull SCR_PlayerController playerController, int id)
+	{
+		TFP_ArsenalLoadout loadout = TFP_SharedLoadouts.FindServer(id);
+		if (!loadout)
+			return;
+
+		int playerId = playerController.GetPlayerId();
+		if (loadout.m_iAuthorPlayerId != playerId && !IsGameMaster(playerId))
+		{
+			playerController.TFP_Arsenal_SendFeedback("Only the author or a Game Master can remove this loadout", false);
+			return;
+		}
+
+		TFP_SharedLoadouts.Remove_S(id);
+		playerController.TFP_Arsenal_SendFeedback("Shared loadout removed", true);
+		playerController.TFP_Arsenal_SendSharedList();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static void OnOperationFinished(TFP_ArsenalEquipOperation operation)
 	{
 		// Delay the release so the callback is not destroyed while it is still executing
@@ -370,9 +618,14 @@ class TFP_ArsenalEquipOperation : ScriptedInventoryOperationCallback
 	protected string m_sItemName; //!< Display name or localization key, translated on the client
 	protected ref array<IEntity> m_aContents = {};
 	protected int m_iLostItems;
+	protected bool m_bSilent;
+	protected bool m_bMoveContents;
+
+	//! Invoked once when the operation is over (true = item equipped)
+	ref ScriptInvokerBool m_OnFinished = new ScriptInvokerBool();
 
 	//------------------------------------------------------------------------------------------------
-	void Start(SCR_PlayerController playerController, SCR_InventoryStorageManagerComponent manager, BaseInventoryStorageComponent storage, int slotId, IEntity newItem, IEntity oldItem, bool moveContents, string itemName)
+	void Init(SCR_PlayerController playerController, SCR_InventoryStorageManagerComponent manager, BaseInventoryStorageComponent storage, int slotId, IEntity newItem, IEntity oldItem, bool moveContents, string itemName, bool silent)
 	{
 		m_PlayerController = playerController;
 		m_Manager = manager;
@@ -381,8 +634,14 @@ class TFP_ArsenalEquipOperation : ScriptedInventoryOperationCallback
 		m_NewItem = newItem;
 		m_OldItem = oldItem;
 		m_sItemName = itemName;
+		m_bSilent = silent;
+		m_bMoveContents = moveContents;
+	}
 
-		if (m_OldItem && moveContents)
+	//------------------------------------------------------------------------------------------------
+	void Run()
+	{
+		if (m_OldItem && m_bMoveContents)
 			CollectContents(m_OldItem);
 
 		if (!m_OldItem)
@@ -523,9 +782,10 @@ class TFP_ArsenalEquipOperation : ScriptedInventoryOperationCallback
 		if (m_iLostItems > 0)
 			message += string.Format(" (%1 items did not fit and were removed)", m_iLostItems);
 
-		if (m_PlayerController)
+		if (m_PlayerController && !m_bSilent)
 			m_PlayerController.TFP_Arsenal_SendFeedback(message, true, m_sItemName);
 
+		m_OnFinished.Invoke(true);
 		TFP_ArsenalServer.OnOperationFinished(this);
 	}
 
@@ -537,9 +797,10 @@ class TFP_ArsenalEquipOperation : ScriptedInventoryOperationCallback
 
 		m_iState = STATE_DONE;
 
-		if (m_PlayerController)
+		if (m_PlayerController && !m_bSilent)
 			m_PlayerController.TFP_Arsenal_SendFeedback(message, false, m_sItemName);
 
+		m_OnFinished.Invoke(false);
 		TFP_ArsenalServer.OnOperationFinished(this);
 	}
 }

@@ -39,6 +39,17 @@ Leave Game Master, walk to the box.
 If the box still opens the vanilla inventory in TFP mode, the box uses a different action than
 `SCR_OpenStorageAction` – please tell me the action class on the box prefab (ActionsManagerComponent).
 
+## 3b. Container content, attachments, loadouts (new)
+
+- [ ] Select *Vest* on the left: the right panel shows tabs (Ammo, Grenades, ...). Click a magazine: it appears in the vest (check in the vanilla inventory), `x1` shows next to it, `-` removes it again.
+- [ ] Same for uniform and backpack. Without a worn vest the panel says so.
+- [ ] Select *Primary weapon*: the right panel lists attachment slots (Optics, Muzzle, ...). Attach a scope, replace it with another, press *remove*. Attachments are visible on the weapon / preview.
+- [ ] If slot names look odd or the list is empty although the arsenal has attachments: send me the weapon name.
+- [ ] *Save loadout* (type a name in the top box first). Change gear, open *Loadouts*, click the saved loadout: gear is back (clothing, weapon, attachments, container content). The feedback line says how many items were skipped.
+- [ ] *share*, then ask a second player (Peer Tool) to open *Loadouts*: it appears on the right and can be loaded. *keep* copies it into their own list.
+- [ ] *Export* then *Import*: the loadout shows up in *My loadouts* (type a name first to rename it).
+- [ ] Whitelist mode: loading a loadout with forbidden items skips exactly those.
+
 ## 4. Multiplayer (Peer Tool or dedicated server)
 
 - [ ] Game Master saves a whitelist → a client sees the same items.
