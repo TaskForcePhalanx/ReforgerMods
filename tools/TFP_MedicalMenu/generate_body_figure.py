@@ -26,9 +26,9 @@ from scipy import ndimage
 FIG_W, FIG_H = 300, 470
 SS = 8           # supersampling factor used for drawing
 OUT_SCALE = 2    # texture pixels per figure pixel
-OUTLINE = 3      # outline width in figure pixels
-RIM = 6          # width of the darker rim inside the fill, figure pixels
-RIM_SHADE = 0.78 # brightness at the very edge of the fill
+OUTLINE = 2      # outline width in figure pixels
+RIM = 5          # width of the darker rim inside the fill, figure pixels
+RIM_SHADE = 0.85 # brightness at the very edge of the fill
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ADDON_DIR = os.path.join(REPO_ROOT, "TFP_MedicalMenu")
@@ -87,54 +87,92 @@ def mirror(chain_or_points):
 
 # ------------------------------------------------------------------------------------------------
 # Body parts
-def head():
-	return ellipse(150, 32, 24, 29) | polygon([(141, 52), (159, 52), (160, 78), (140, 78)], 3)
+#
+# The whole body is drawn as ONE smooth silhouette (union of shapes, blurred and thresholded so the joints
+# blend organically), then cut into the hit zone groups along a few lines with a small gap between parts.
+# Shapes are given for the screen-right half (x >= 150) and mirrored.
+SEAM = 3  # gap between neighboring parts, figure pixels
+
+TORSO_R = [(150, 64), (160, 67), (174, 72), (186, 79), (190, 92), (187, 118), (178, 150), (175, 180),
+	(182, 212), (189, 238), (186, 256), (170, 270), (150, 274)]
+UPPER_ARM_R = [(197, 92, 13.5), (203, 120, 12), (209, 150, 10.5), (213, 176, 9.5)]
+FOREARM_R = [(213, 176, 9.5), (217, 200, 9.5), (222, 228, 7.5), (225, 246, 6.5)]
+HAND_R = (227, 261, 8, 12.5)
+THIGH_R = [(169, 262, 20), (169, 290, 18), (168, 325, 14.5), (165, 362, 11)]
+CALF_R = [(165, 362, 11), (166, 388, 11.5), (165, 412, 10), (162, 442, 7)]
+FOOT_R = (166, 456, 10, 7)
 
 
-def upper_torso():
-	return polygon([(118, 82), (182, 82), (199, 88), (204, 104), (198, 150), (188, 190), (112, 190), (102, 150), (96, 104), (101, 88)], 7)
+def half_and_mirror(chain):
+	return limb(chain) | limb(mirror(chain))
 
 
-def lower_torso():
-	return polygon([(112, 194), (188, 194), (196, 236), (197, 262), (103, 262), (104, 236)], 6)
+_regions = None
 
 
-ARM_R = [(81, 101, 14.5), (76, 140, 12.5), (71, 180, 10.5), (66, 246, 8)]
-HAND_R = (64, 260, 8.5, 13)
+def signed_distance(mask):
+	"""Negative inside, positive outside (supersampled pixels)."""
+	return ndimage.distance_transform_edt(~mask) - ndimage.distance_transform_edt(mask)
 
 
-def right_arm():
-	return limb(ARM_R) | ellipse(*HAND_R)
+def body_regions():
+	"""Returns {group: bool mask} of the split silhouette (cached)."""
+	global _regions
+	if _regions is not None:
+		return _regions
+
+	arms = half_and_mirror(UPPER_ARM_R) | half_and_mirror(FOREARM_R)
+	arms |= ellipse(*HAND_R) | ellipse(FIG_W - HAND_R[0], HAND_R[1], HAND_R[2], HAND_R[3])
+	rest = ellipse(150, 32, 21, 27) | polygon([(141, 50), (159, 50), (160, 74), (140, 74)])
+	rest |= polygon(TORSO_R + mirror(TORSO_R[::-1]))
+	rest |= half_and_mirror(THIGH_R) | half_and_mirror(CALF_R)
+	rest |= ellipse(*FOOT_R) | ellipse(FIG_W - FOOT_R[0], FOOT_R[1], FOOT_R[2], FOOT_R[3])
+	body = arms | rest
+	body = smooth(body, 5)
+
+	# Pixel coordinates in figure pixels, measured from the center line
+	ys, xs = np.mgrid[0:FIG_H * SS, 0:FIG_W * SS].astype(np.float32) / SS
+	dx = np.abs(xs - 150)
+	screen_right = xs >= 150
+
+	head = ys < 72
+	# Arms: every pixel that is closer to the arm shapes than to the rest of the body (natural shoulder crease)
+	arm = ~head & (signed_distance(arms) < signed_distance(rest))
+	# Hip cut from the outer hip (42 px from center, y 240) to the crotch (center, y 270)
+	leg = ~head & ~arm & (ys > 270 - dx * (30 / 42))
+	torso_any = ~head & ~arm & ~leg
+	upper = torso_any & (ys < 178)
+	lower = torso_any & ~upper
+
+	labels = {
+		"HEAD": head,
+		"UPPERTORSO": upper,
+		"LOWERTORSO": lower,
+		"RIGHTARM": arm & ~screen_right,
+		"LEFTARM": arm & screen_right,
+		"RIGHTLEG": leg & ~screen_right,
+		"LEFTLEG": leg & screen_right,
+	}
+
+	_regions = {}
+	for group, region in labels.items():
+		part = body & region
+		others = body & ~region
+		dist = ndimage.distance_transform_edt(~others) / SS
+		_regions[group] = part & (dist > SEAM)
+	return _regions
 
 
-def left_arm():
-	cx, cy, rx, ry = HAND_R
-	return limb(mirror(ARM_R)) | ellipse(FIG_W - cx, cy, rx, ry)
-
-
-HIP_R = [(106, 266), (146, 266), (146, 286), (106, 286)]
-LEG_R = [(126, 286, 20), (126, 330, 17), (125, 372, 12.5), (125, 400, 12.5), (123, 446, 8.5)]
-FOOT_R = (119, 456, 13, 7)
-
-
-def right_leg():
-	return smooth(polygon(HIP_R) | limb(LEG_R), 3) | ellipse(*FOOT_R)
-
-
-def left_leg():
-	cx, cy, rx, ry = FOOT_R
-	return smooth(polygon(mirror(HIP_R)) | limb(mirror(LEG_R)), 3) | ellipse(FIG_W - cx, cy, rx, ry)
-
-
-# name used in files, ECharacterHitZoneGroup, mask
+# Created in this order: later parts are on top, so their click areas win where the rectangles overlap
+# name used in files, ECharacterHitZoneGroup
 PARTS = [
-	("Head", "HEAD", head),
-	("UpperTorso", "UPPERTORSO", upper_torso),
-	("LowerTorso", "LOWERTORSO", lower_torso),
-	("RightArm", "RIGHTARM", right_arm),
-	("LeftArm", "LEFTARM", left_arm),
-	("RightLeg", "RIGHTLEG", right_leg),
-	("LeftLeg", "LEFTLEG", left_leg),
+	("UpperTorso", "UPPERTORSO"),
+	("LowerTorso", "LOWERTORSO"),
+	("Head", "HEAD"),
+	("RightArm", "RIGHTARM"),
+	("LeftArm", "LEFTARM"),
+	("RightLeg", "RIGHTLEG"),
+	("LeftLeg", "LEFTLEG"),
 ]
 
 
@@ -225,8 +263,8 @@ def main():
 	lines = []
 	preview = Image.new("RGBA", (FIG_W * OUT_SCALE, FIG_H * OUT_SCALE), (40, 44, 48, 255))
 
-	for name, group, fn in PARTS:
-		mask = fn()
+	for name, group in PARTS:
+		mask = body_regions()[group]
 		dist_out = ndimage.distance_transform_edt(~mask) / SS
 		dist_in = ndimage.distance_transform_edt(mask) / SS
 		outline = dist_out <= OUTLINE
