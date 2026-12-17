@@ -123,6 +123,9 @@ class TFP_MedicalMenu : ChimeraMenuBase
 	{
 		super.OnMenuUpdate(tDelta);
 
+		if (m_BodyFigure)
+			m_BodyFigure.UpdateHover();
+
 		m_fRefreshTimer += tDelta;
 		if (m_fRefreshTimer < REFRESH_INTERVAL)
 			return;

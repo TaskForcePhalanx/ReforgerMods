@@ -33,11 +33,10 @@ Checklist:
 - [ ] The action appears on the wounded character and is called "Open Medical Menu".
 - [ ] The menu opens and the mouse cursor is visible.
 - [ ] The body figure is a human silhouette (head, chest, abdomen, arms, legs) with dark outlines, not boxes.
-  If the parts are invisible or plain rectangles, the textures were not loaded: check the log for
-  `TFP_BodyFigure_*.edds` errors (see README, "Body figure textures"). If Workbench lists the `.edds.meta` files as
-  "metafile without corresponding resource", close Workbench, delete `TFP_MedicalMenu/resourceDatabase.rdb` and start it again.
+  If it is missing completely, look for `Could not create the canvas widget` or `No shape for body part` in the log.
 - [ ] The body figure shows 7 parts colored by health; bleeding parts show a blood drop icon.
 - [ ] Clicking a body part selects it (white outline) and updates the item list. Hover shows a grey outline.
+  Clicks only count inside the shape of a part (not in its bounding box).
 - [ ] The red X in the top right corner closes the menu.
 - [ ] For a bleeding body part, the right column lists bandage/tourniquet with count.
 - [ ] Clicking a bandage: item goes into hand, treatment animation plays, bleeding stops.
