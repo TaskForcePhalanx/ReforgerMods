@@ -590,6 +590,10 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		m_iTFP_CPRMedicId = -1;
 		Replication.BumpMe();
 
+		SCR_PlayerController medicController = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(medicId));
+		if (medicController)
+			medicController.TFP_SetCPRHint(false);
+
 		TFP_SendCPRFeedback(medicId, reason, success);
 	}
 
