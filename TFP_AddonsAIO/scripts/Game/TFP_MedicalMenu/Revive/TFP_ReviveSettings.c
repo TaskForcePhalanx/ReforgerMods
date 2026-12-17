@@ -41,7 +41,7 @@ class TFP_ReviveSettings
 	[Attribute("1", desc: "A downed character can only be revived when no body part is bleeding anymore")]
 	bool m_bReviveRequiresNoBleeding;
 
-	[Attribute("10", desc: "Seconds a medic needs to revive a downed character", params: "0 120")]
+	[Attribute("0", desc: "Seconds the slap (wake-up) takes. 0 = instant", params: "0 120")]
 	float m_fReviveDuration;
 
 	[Attribute("3", desc: "Max distance in meters between medic and patient during revive", params: "1 10")]
@@ -70,6 +70,18 @@ class TFP_ReviveSettings
 
 	[Attribute("1", desc: "Play the CPR animation (medic kneels next to the patient). If it does not work in your setup, switch it off: CPR itself works without")]
 	bool m_bCPRAnimation;
+
+	[Attribute("0.8", desc: "A downed patient with a pulse can wake up on his own when blood is at or above this level (0..1)", params: "0 1")]
+	float m_fAutoWakeBloodScaled;
+
+	[Attribute("10", desc: "Seconds between two chances to wake up on his own", params: "1 600")]
+	float m_fAutoWakeIntervalSeconds;
+
+	[Attribute("0.1", desc: "Chance (0..1) per interval to wake up on his own. 0 = never", params: "0 1")]
+	float m_fAutoWakeChance;
+
+	[Attribute("0", desc: "Morphine also heals over time like vanilla. Off: only the Painkillers item heals, morphine only affects the pulse (and overdose)")]
+	bool m_bMorphineHeals;
 
 	[Attribute("15", desc: "Morphine: heart rate reduction in bpm while it is active (downed patients)", params: "0 60")]
 	float m_fMorphinePulseReduction;
@@ -116,7 +128,7 @@ class TFP_ReviveSettings
 				Print("[TFP_Revive] Could not load " + CONFIG + ", using default settings", LogLevel.WARNING);
 				s_FileSettings = new TFP_ReviveSettings();
 				s_FileSettings.m_bReviveRequiresNoBleeding = true;
-				s_FileSettings.m_fReviveDuration = 10;
+				s_FileSettings.m_fReviveDuration = 0;
 				s_FileSettings.m_fReviveMaxDistance = 3;
 				s_FileSettings.m_fReviveHealthScaled = 0.3;
 				s_FileSettings.m_fReviveMinBloodScaled = 0.5;
@@ -125,6 +137,10 @@ class TFP_ReviveSettings
 				s_FileSettings.m_fCPRCycleSeconds = 15;
 				s_FileSettings.m_fCPRSuccessChance = 0.3;
 				s_FileSettings.m_bCPRAnimation = true;
+				s_FileSettings.m_fAutoWakeBloodScaled = 0.8;
+				s_FileSettings.m_fAutoWakeIntervalSeconds = 10;
+				s_FileSettings.m_fAutoWakeChance = 0.1;
+				s_FileSettings.m_bMorphineHeals = false;
 				s_FileSettings.m_fMorphinePulseReduction = 15;
 				s_FileSettings.m_fMorphineDuration = 300;
 				s_FileSettings.m_iMorphineOverdoseDoses = 3;

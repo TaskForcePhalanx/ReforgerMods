@@ -26,7 +26,7 @@ A revive needs **two things**: a pulse and enough blood.
   140 bpm just above the cardiac arrest level. It is shown in the medical menu (`Pulse: 92 bpm`).
 - Below `m_fCardiacArrestBloodScaled` the heart stops (`NO PULSE`). Without a pulse the character dies after
   `m_fCardiacArrestTimeout` seconds. The heart does **not** restart by itself, not even when blood is restored: it needs **CPR**.
-- Revive additionally needs blood ≥ `m_fReviveMinBloodScaled`.
+- A patient with pulse and blood at or above `m_fAutoWakeBloodScaled` (80%) also wakes up on his own (chance every few seconds). A slap additionally needs blood ≥ `m_fReviveMinBloodScaled`.
 
 ## CPR
 
@@ -37,7 +37,7 @@ A revive needs **two things**: a pulse and enough blood.
    (a second medic gives saline). After every `m_fCPRCycleSeconds` (15 s) with enough blood there is a
    `m_fCPRSuccessChance` (30%) chance that the heart restarts ("Heartbeat restored").
 4. CPR stops on success, with **Stop CPR**, or when the medic is too far away or incapacitated. The timer then runs again.
-5. Then bandage, give saline up to the minimum blood level and **Revive patient**.
+5. Then bandage, give saline up to the minimum blood level and **Slap patient**.
 
 At 0% blood there is no instant death any more: the heart is stopped and the same timer (`m_fCardiacArrestTimeout`) runs. CPR holds it, saline brings the blood back.
 
@@ -56,22 +56,23 @@ quoted by a workshop mod, not in the script source). Where vanilla death by bloo
 
 ## Morphine and epinephrine
 
-- **Morphine** (vanilla item) still heals over time. Additionally it lowers the heart rate of a downed patient by
+- **Morphine** (vanilla item) no longer heals (the Painkillers item does that, see below; `m_bMorphineHeals 1` brings the vanilla healing back). It lowers the heart rate of a downed patient by
   `m_fMorphinePulseReduction` bpm while it is active (`m_fMorphineDuration` s). **Overdose:** if `m_iMorphineOverdoseDoses`
   doses are active at the same time, or a dose is given with blood below `m_fMorphineLowBloodScaled` (then with
   `m_fMorphineLowBloodArrestChance`), the heart stops. A character that is not down goes down in cardiac arrest.
   Only CPR brings the heart back. Needs the revive system enabled for that character (player/AI group).
+- **Painkillers** (`Prefabs/Items/Medicine/TFP_Painkillers.et`, inherits the vanilla morphine injector): the vanilla healing over time, no effect on the pulse, no overdose.
 - **Epinephrine** (`Prefabs/Items/Medicine/TFP_EpinephrineInjection.et`, our own item, inherits the vanilla morphine
   injector) can only be given to a downed patient in cardiac arrest. For `m_fEpinephrineDuration` s the CPR success
   chance is raised by `m_fEpinephrineCPRBonus`. It reports the vanilla MORPHINE consumable type, so the vanilla
   injector action and the medical menu can use it without changing the character prefab.
-  It is offered in the TFP arsenal for all factions (injected by script in `TFP_ArsenalCatalog`). It is not in the vanilla arsenal or the GM yet, because that needs overriding every vanilla faction catalog file; place it from the Workbench resource browser instead.
+  Epinephrine and Painkillers are offered in the TFP arsenal for all factions (injected by script in `TFP_ArsenalCatalog`). It is not in the vanilla arsenal or the GM yet, because that needs overriding every vanilla faction catalog file; place it from the Workbench resource browser instead.
 
 ## Reviving
 
 1. Look at the downed player → **Open Medical Menu**. The status line shows `DOWN`, pulse and blood.
 2. Stop all bleeding (bandages / tourniquets). If blood is very low, give saline first.
-3. Click **Revive patient**. Stay within `m_fReviveMaxDistance` for `m_fReviveDuration` seconds.
+3. Click **Slap patient**. Stay within `m_fReviveMaxDistance` for `m_fReviveDuration` seconds.
 4. The server checks everything again and wakes the patient up with at least `m_fReviveHealthScaled` health.
 
 There is no animation yet: the medic only has to stay close.
@@ -94,7 +95,11 @@ Global:
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `m_bReviveRequiresNoBleeding` | 1 | All bleeding must be stopped before a revive |
-| `m_fReviveDuration` | 10 | Revive time in seconds |
+| `m_fReviveDuration` | 0 | Slap time in seconds, 0 = instant |
+| `m_fAutoWakeBloodScaled` | 0.8 | Blood level from which a patient with pulse can wake up on his own |
+| `m_fAutoWakeIntervalSeconds` | 10 | Seconds between two chances |
+| `m_fAutoWakeChance` | 0.1 | Chance per interval (0 = never) |
+| `m_bMorphineHeals` | 0 | Morphine heals over time like vanilla (off: only Painkillers heal) |
 | `m_fReviveMaxDistance` | 3 | Max medic distance in meters |
 | `m_fReviveHealthScaled` | 0.3 | Minimum health after revive |
 | `m_fReviveMinBloodScaled` | 0.5 | Blood level (0..1) needed to revive. Vanilla knocks out at ~33% |

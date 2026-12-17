@@ -260,7 +260,7 @@ class TFP_MedicalMenu : ChimeraMenuBase
 					m_CPRButton.m_OnClicked.Insert(OnCPRClicked);
 			}
 
-			m_ReviveButton = CreateButton(m_wItemList, "Revive patient");
+			m_ReviveButton = CreateButton(m_wItemList, "Slap patient");
 			if (m_ReviveButton)
 				m_ReviveButton.m_OnClicked.Insert(OnReviveClicked);
 		}
