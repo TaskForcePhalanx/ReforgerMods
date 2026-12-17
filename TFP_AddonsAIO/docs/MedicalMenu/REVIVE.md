@@ -37,9 +37,15 @@ A revive needs **two things**: a pulse and enough blood.
 3. CPR stops on success, with **Stop CPR**, when the medic is too far away or incapacitated, or if blood drops too low.
 4. Then bandage, give saline up to the minimum blood level and **Revive patient**.
 
-**No animation yet.** Vanilla ships the clips (`anims/anm/player/injury/p_cro_revive_CPR_in/loop/out.anm`, found via
-ACE-Anvil's `ACE_Medical_CPR.asi`), but playing them needs a helper compartment prefab with an animation graph,
-which has to be built and tested in Workbench. Until then CPR is "stay close and wait".
+**CPR animation (experimental).** While CPR runs, the medic is put into an invisible one-seat helper
+(`Prefabs/Helpers/TFP_CPRHelperCompartment.et`) next to the patient. Its animation graph plays the vanilla clips
+`anims/anm/player/injury/p_cro_revive_CPR_in/loop/out.anm`. Same idea as ACE-Anvil's CPR helper, but our own files.
+Switch it off with `m_bCPRAnimation 0` if it misbehaves, CPR works without it.
+
+Safety nets: if the medic cannot enter, the helper is removed after 5 s. At the end of CPR the medic gets out with
+the Out animation, or is teleported out after 3 s. The helper is never deleted while the medic is still inside.
+Known unknowns: the kneeling position next to the patient (tuned for a patient lying on the back), the animation graph
+(untested), and multiplayer.
 
 Vanilla reference: the blood hit zone knocks a character out at about 33% blood (value from the vanilla prefab as
 quoted by a workshop mod, not in the script source). Where vanilla death by blood loss is exactly is not known yet.
@@ -81,6 +87,7 @@ Global:
 | `m_fCardiacArrestTimeout` | 120 | Seconds without pulse before death |
 | `m_fCPRCycleSeconds` | 15 | Seconds per CPR cycle |
 | `m_fCPRSuccessChance` | 0.3 | Chance per cycle that the heart restarts |
+| `m_bCPRAnimation` | 1 | Play the CPR animation (medic kneels next to the patient) |
 
 The two instakill factors are first guesses and need tuning in game: the log prints the damage of every
 instakill (`[TFP_Revive] Instakill ...`, log level DEBUG).
