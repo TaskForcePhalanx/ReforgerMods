@@ -19,6 +19,14 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 	protected float m_fTFP_BleedOutRemaining = -1;
 
 	//! Set when the next lethal damage / Kill() must not be prevented anymore
+	//! Heart rate in beats per minute while downed, 0 = cardiac arrest (no pulse), -1 = not downed
+	[RplProp()]
+	protected int m_iTFP_Pulse = -1;
+
+	//! Seconds until death by cardiac arrest, -1 = heart is beating
+	[RplProp()]
+	protected float m_fTFP_ArrestRemaining = -1;
+
 	protected bool m_bTFP_LethalAllowed;
 
 	protected bool m_bTFP_GoDownScheduled;
@@ -28,6 +36,26 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 	bool TFP_IsDowned()
 	{
 		return m_bTFP_Downed;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Replicated: heart rate (bpm) of a downed character. 0 = no pulse, -1 = not downed
+	int TFP_GetPulse()
+	{
+		if (!m_bTFP_Downed)
+			return -1;
+
+		return m_iTFP_Pulse;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Replicated: seconds until a character without pulse dies, -1 if the heart is beating
+	float TFP_GetArrestRemaining()
+	{
+		if (!m_bTFP_Downed)
+			return -1;
+
+		return m_fTFP_ArrestRemaining;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -217,6 +245,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		Replication.BumpMe();
 
 		UpdateConsciousness();
+		TFP_UpdatePulse();
 
 		GetGame().GetCallqueue().Remove(TFP_UpdateDownTimer);
 		GetGame().GetCallqueue().CallLater(TFP_UpdateDownTimer, 1000, true);
@@ -239,6 +268,15 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return;
 		}
 
+		if (TFP_UpdatePulse())
+		{
+			Print("[TFP_Revive] " + TFP_GetCharacterName() + " died: cardiac arrest", LogLevel.NORMAL);
+			TFP_ClearDowned();
+			m_bTFP_LethalAllowed = true;
+			Kill(GetInstigator());
+			return;
+		}
+
 		if (m_fTFP_BleedOutRemaining < 0)
 			return;
 
@@ -255,6 +293,49 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server, once per second while downed. Heart rate follows the blood level: it rises while blood drops
+	//! (60 bpm at full blood up to 140 bpm just above the cardiac arrest level) and stops below that level.
+	//! Returns true if the character has been without pulse for too long and must die.
+	protected bool TFP_UpdatePulse()
+	{
+		TFP_ReviveSettings settings = TFP_ReviveSettings.Get();
+		float blood = 1;
+		HitZone bloodHZ = GetBloodHitZone();
+		if (bloodHZ)
+			blood = bloodHZ.GetHealthScaled();
+
+		int pulse;
+		float arrest = m_fTFP_ArrestRemaining;
+		float limit = settings.m_fCardiacArrestBloodScaled;
+		if (blood < limit)
+		{
+			pulse = 0;
+			if (arrest < 0)
+				arrest = settings.m_fCardiacArrestTimeout;
+			else
+				arrest = Math.Max(arrest - 1, 0);
+		}
+		else
+		{
+			float lost = 0;
+			if (limit < 1)
+				lost = Math.Clamp((1 - blood) / (1 - limit), 0, 1);
+
+			pulse = Math.Round(60 + lost * 80);
+			arrest = -1;
+		}
+
+		if (pulse != m_iTFP_Pulse || arrest != m_fTFP_ArrestRemaining)
+		{
+			m_iTFP_Pulse = pulse;
+			m_fTFP_ArrestRemaining = arrest;
+			Replication.BumpMe();
+		}
+
+		return arrest == 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void TFP_ClearDowned()
 	{
 		GetGame().GetCallqueue().Remove(TFP_UpdateDownTimer);
@@ -264,6 +345,8 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 
 		m_bTFP_Downed = false;
 		m_fTFP_BleedOutRemaining = -1;
+		m_iTFP_Pulse = -1;
+		m_fTFP_ArrestRemaining = -1;
 		Replication.BumpMe();
 	}
 
@@ -283,8 +366,20 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return false;
 		}
 
-		// Same rule as vanilla ShouldBeUnconscious: below this blood level nobody wakes up
+		if (m_iTFP_Pulse == 0)
+		{
+			reason = "Patient has no pulse, restore blood volume (saline) first";
+			return false;
+		}
+
 		HitZone blood = GetBloodHitZone();
+		if (blood && blood.GetHealthScaled() < TFP_ReviveSettings.Get().m_fReviveMinBloodScaled)
+		{
+			reason = "Not enough blood to wake up (" + Math.Round(blood.GetHealthScaled() * 100).ToString() + "%), give saline first";
+			return false;
+		}
+
+		// Same rule as vanilla ShouldBeUnconscious: below this blood level nobody wakes up
 		if (blood && blood.GetDamageStateThreshold(blood.GetDamageState()) <= blood.GetDamageStateThreshold(ECharacterBloodState.UNCONSCIOUS))
 		{
 			reason = "Patient lost too much blood, give saline first";

@@ -18,6 +18,21 @@ and a medic can bring them back. Part of the `TFP_AddonsAIO` addon (Medical Menu
 
 Players and AI have **separate** values (e.g. players survive a hit up to 3x a body part's health, AI only 2x). AI is off by default.
 
+## Pulse and blood
+
+A revive needs **two things**: a pulse and enough blood.
+
+- The heart rate of a downed character follows the blood level: about 60 bpm at full blood, rising to about
+  140 bpm just above the cardiac arrest level. It is shown in the medical menu (`Pulse: 92 bpm`).
+- Below `m_fCardiacArrestBloodScaled` the heart stops (`NO PULSE`). Without a pulse the character dies after
+  `m_fCardiacArrestTimeout` seconds, unless blood is restored (saline) above the level, which brings the pulse back.
+- Revive additionally needs blood ≥ `m_fReviveMinBloodScaled`.
+
+Vanilla reference: the blood hit zone knocks a character out at about 33% blood (value from the vanilla prefab as
+quoted by a workshop mod, not in the script source). Where vanilla death by blood loss is exactly is not known yet.
+
+There is no CPR / epinephrine yet, so a stopped heart only restarts through blood.
+
 ## Reviving
 
 1. Look at the downed player → **Open Medical Menu**. The status line shows `DOWN (dies in m:ss)`.
@@ -49,6 +64,9 @@ Global:
 | `m_fReviveDuration` | 10 | Revive time in seconds |
 | `m_fReviveMaxDistance` | 3 | Max medic distance in meters |
 | `m_fReviveHealthScaled` | 0.3 | Minimum health after revive |
+| `m_fReviveMinBloodScaled` | 0.5 | Blood level (0..1) needed to revive. Vanilla knocks out at ~33% |
+| `m_fCardiacArrestBloodScaled` | 0.2 | Below this blood level the heart stops |
+| `m_fCardiacArrestTimeout` | 120 | Seconds without pulse before death |
 
 The two instakill factors are first guesses and need tuning in game: the log prints the damage of every
 instakill (`[TFP_Revive] Instakill ...`, log level DEBUG).
