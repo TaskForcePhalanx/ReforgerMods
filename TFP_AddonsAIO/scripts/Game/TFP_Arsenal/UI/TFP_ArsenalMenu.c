@@ -813,7 +813,7 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 		if (prefab.IsEmpty() || !m_PreviewManager)
 			return;
 
-		ItemPreviewWidget image = ItemPreviewWidget.Cast(workspace.CreateWidget(WidgetType.ItemPreviewWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, Color.FromInt(Color.WHITE), 0, holder));
+		ItemPreviewWidget image = ItemPreviewWidget.Cast(workspace.CreateWidget(GameWidgetType.ItemPreviewWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, Color.FromInt(Color.WHITE), 0, holder));
 		if (!image)
 			return;
 
