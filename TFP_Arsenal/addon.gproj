@@ -1,0 +1,8 @@
+GameProject {
+ ID "TFP_Arsenal"
+ GUID "4E6383D709519FE3"
+ TITLE "TFP Arsenal"
+ Dependencies {
+  "58D0FB3206B6F859"
+ }
+}
