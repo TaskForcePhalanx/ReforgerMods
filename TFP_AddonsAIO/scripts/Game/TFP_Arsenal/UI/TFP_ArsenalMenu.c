@@ -80,7 +80,8 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 	protected bool m_bHidden;
 	protected TFP_EArsenalSort m_eLeftSort = TFP_EArsenalSort.NAME_ASC;
 	protected ref map<ResourceName, float> m_mCapacityCache = new map<ResourceName, float>();
-	protected ref map<ResourceName, float> m_mArmorCache = new map<ResourceName, float>();
+	protected ref map<ResourceName, float> m_mArmorCache = new map<ResourceName, float>();		//!< armor attribute level (flat damage reduction)
+	protected ref map<ResourceName, float> m_mArmorPctCache = new map<ResourceName, float>();	//!< best kinetic protection of the item's armor hit zones in %
 	protected bool m_bRightDescending;
 	protected string m_sRightSearch;
 	protected int m_iSelectedItem = -1;	//!< catalog index shown in the info line / stats
@@ -1055,7 +1056,7 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 			if (!tag.IsEmpty())
 				tag += "  ";
 
-			tag += "Armor " + FormatNumber(GetArmor(entry.m_sPrefab), 0);
+			tag += GetArmorText(entry.m_sPrefab);
 		}
 
 		return tag;
@@ -1069,10 +1070,27 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Sort key: armor attribute level first, hit zone protection as a tie breaker
 	protected float GetArmor(ResourceName prefab)
 	{
 		LoadItemStats(prefab);
-		return m_mArmorCache.Get(prefab);
+		return m_mArmorCache.Get(prefab) * 1000 + m_mArmorPctCache.Get(prefab);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string GetArmorText(ResourceName prefab)
+	{
+		LoadItemStats(prefab);
+		float level = m_mArmorCache.Get(prefab);
+		float pct = m_mArmorPctCache.Get(prefab);
+		string text = "Armor ";
+		if (level > 0 && pct > 0)
+			return text + FormatNumber(level, 0) + " / " + FormatNumber(pct, 0) + "%";
+
+		if (pct > 0)
+			return text + FormatNumber(pct, 0) + "%";
+
+		return text + FormatNumber(level, 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1083,7 +1101,7 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 		if (m_mCapacityCache.Contains(prefab))
 			return;
 
-		float capacity, armor;
+		float capacity, armor, armorPct;
 		Resource resource = Resource.Load(prefab);
 		if (m_Character && resource && resource.IsValid())
 		{
@@ -1124,12 +1142,38 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 					}
 				}
 
+				// Armor is stored in two ways: the SCR_ArmoredClothItemData attribute (above) and the damage
+				// multipliers of the item's own armor hit zones (damage manager on the item prefab)
+				int zoneCount;
+				array<Managed> managers = {};
+				item.FindComponents(HitZoneContainerComponent, managers);
+				foreach (Managed managed : managers)
+				{
+					HitZoneContainerComponent container = HitZoneContainerComponent.Cast(managed);
+					if (!container)
+						continue;
+
+					array<HitZone> zones = {};
+					container.GetAllHitZonesInHierarchy(zones);
+					foreach (HitZone zone : zones)
+					{
+						if (!SCR_ArmorHitZone.Cast(zone))
+							continue;
+
+						zoneCount++;
+						float multiplier = zone.GetBaseDamageMultiplier() * zone.GetDamageMultiplier(EDamageType.KINETIC);
+						armorPct = Math.Max(armorPct, 100 * (1 - multiplier));
+					}
+				}
+
+				Print(string.Format("[TFP_Arsenal] stats %1: capacity %2, armor level %3, armor zones %4, protection %5 %%", prefab, capacity, armor, zoneCount, armorPct), LogLevel.NORMAL);
 				SCR_EntityHelper.DeleteEntityAndChildren(item);
 			}
 		}
 
 		m_mCapacityCache.Insert(prefab, capacity);
 		m_mArmorCache.Insert(prefab, armor);
+		m_mArmorPctCache.Insert(prefab, armorPct);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1713,7 +1757,7 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 			lines.Insert("Weight: " + FormatNumber(m_CharStorage.GetWeightFromResource(prefab), 2) + " kg");
 
 		if (!prefab.IsEmpty() && HasArmor(m_eSlot))
-			lines.Insert("Armor level: " + FormatNumber(GetArmor(prefab), 0));
+			lines.Insert(GetArmorText(prefab));
 
 		for (int i = 0; i < m_aStatLines.Count(); i++)
 		{
