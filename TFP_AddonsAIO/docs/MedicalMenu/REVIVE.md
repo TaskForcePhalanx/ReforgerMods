@@ -98,7 +98,7 @@ Global:
 | `m_fReviveMaxDistance` | 3 | Max medic distance in meters |
 | `m_fReviveHealthScaled` | 0.3 | Minimum health after revive |
 | `m_fReviveMinBloodScaled` | 0.5 | Blood level (0..1) needed to revive. Vanilla knocks out at ~33% |
-| `m_fCardiacArrestBloodScaled` | 0.2 | Below this blood level the heart stops |
+| `m_fCardiacArrestBloodScaled` | 0.5 | Below this blood level the heart stops; CPR can only restart it at or above this level |
 | `m_fCardiacArrestTimeout` | 180 | Seconds without pulse before death |
 | `m_fCPRCycleSeconds` | 15 | Seconds per CPR cycle |
 | `m_fCPRSuccessChance` | 0.3 | Chance per cycle that the heart restarts |
