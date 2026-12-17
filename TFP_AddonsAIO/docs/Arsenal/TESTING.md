@@ -50,6 +50,17 @@ If the box still opens the vanilla inventory in TFP mode, the box uses a differe
 - [ ] *Export* then *Import*: the loadout shows up in *My loadouts* (type a name first to rename it).
 - [ ] Whitelist mode: loading a loadout with forbidden items skips exactly those.
 
+## 3c. ACE3 style layout (new)
+
+- [ ] Left column: slot buttons with the icon of the worn item (empty box if the slot is empty).
+- [ ] Item list: every row has an item icon (vanilla item preview render), the name and the faction tag at the right ("US", "COMMON"...). If icons stay empty or the menu is slow to open, tell me (rows are capped at 100).
+- [ ] Search box and **Sort: A-Z / Z-A** button above the left list and above the right list; both filter and sort their list.
+- [ ] Top middle stats panel: slot name and item, rate of fire + fire mode (weapons), load % (vest/uniform/backpack), item weight.
+- [ ] Bottom left: total carried weight in kg and lb. Bottom right: name and faction of the picked item.
+- [ ] Right side: icon-less column of tabs at the far right, list with `[icon] name count [+] [-]` (0 is grey).
+- [ ] Bottom bar: **HIDE** (hides the panels, press again to restore), **LOADOUTS** (toggle), **SAVE**, **EXPORT**, **IMPORT**, **ITEMS: MY WEAPONS / ALL** (ammo filter), **TRY** (closes the arsenal).
+- [ ] Not available (the game scripts do not expose them): accuracy, range, impact, ballistic protection, explosive resistance, mod icons.
+
 ## 4. Multiplayer (Peer Tool or dedicated server)
 
 - [ ] Game Master saves a whitelist → a client sees the same items.
