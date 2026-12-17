@@ -29,9 +29,6 @@ modded class SCR_CharacterControllerComponent : CharacterControllerComponent
 			return;
 
 		string text = "You are down and need a medic.";
-		float remaining = damageManager.TFP_GetBleedOutRemaining();
-		if (remaining > 0)
-			text += " You die in " + TFP_ReviveUtils.FormatTime(remaining) + " if nobody revives you.";
 
 		text += " To give up, use Respawn in the pause menu.";
 		SCR_HintManagerComponent.ShowCustomHint(text, "Down", 15);

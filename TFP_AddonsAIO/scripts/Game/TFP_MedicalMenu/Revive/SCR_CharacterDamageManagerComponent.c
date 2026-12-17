@@ -2,8 +2,8 @@
 //! TFP down system (Arma 3 / ACE3 style):
 //! - A hit that would kill a player puts them "down" (unconscious) instead.
 //! - Downed characters stay unconscious until a medic revives them (see TFP_Revive / medical menu).
-//! - They still die when they bleed out (blood hit zone destroyed, vanilla rule) or when the
-//!   bleed-out timer (TFP_ReviveGroupSettings.m_fBleedOutTime) runs out.
+//! - There is no fixed down timer. They die only from physiology: blood loss (blood hit zone destroyed,
+//!   vanilla rule) or cardiac arrest without CPR (see TFP_UpdatePulse).
 //! - Single hits that are far above a body part's max health (big caliber headshots, explosions)
 //!   still kill instantly.
 //! - Game Master kills and the pause menu "Respawn" (CharacterControllerComponent.ForceDeath) still work.
@@ -13,10 +13,6 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 {
 	[RplProp()]
 	protected bool m_bTFP_Downed;
-
-	//! Remaining seconds until bleed-out, only meaningful while downed. -1 = unlimited
-	[RplProp()]
-	protected float m_fTFP_BleedOutRemaining = -1;
 
 	//! Set when the next lethal damage / Kill() must not be prevented anymore
 	//! Heart rate in beats per minute while downed, 0 = cardiac arrest (no pulse), -1 = not downed
@@ -73,16 +69,6 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return -1;
 
 		return m_fTFP_ArrestRemaining;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Replicated: seconds until the downed character dies, -1 if unlimited or not downed
-	float TFP_GetBleedOutRemaining()
-	{
-		if (!m_bTFP_Downed)
-			return -1;
-
-		return m_fTFP_BleedOutRemaining;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -253,12 +239,6 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 
 		m_bTFP_Downed = true;
 
-		float bleedOutTime = TFP_ReviveSettings.GetFor(GetOwner()).m_fBleedOutTime;
-		if (bleedOutTime > 0)
-			m_fTFP_BleedOutRemaining = bleedOutTime;
-		else
-			m_fTFP_BleedOutRemaining = -1;
-
 		Replication.BumpMe();
 
 		UpdateConsciousness();
@@ -296,19 +276,6 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return;
 		}
 
-		if (m_fTFP_BleedOutRemaining < 0)
-			return;
-
-		m_fTFP_BleedOutRemaining = Math.Max(m_fTFP_BleedOutRemaining - 1, 0);
-		Replication.BumpMe();
-
-		if (m_fTFP_BleedOutRemaining > 0)
-			return;
-
-		Print("[TFP_Revive] " + TFP_GetCharacterName() + " died: not revived in time", LogLevel.NORMAL);
-		TFP_ClearDowned();
-		m_bTFP_LethalAllowed = true;
-		Kill(GetInstigator());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -503,7 +470,6 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return;
 
 		m_bTFP_Downed = false;
-		m_fTFP_BleedOutRemaining = -1;
 		m_iTFP_Pulse = -1;
 		m_fTFP_ArrestRemaining = -1;
 		m_bTFP_CPRActive = false;
