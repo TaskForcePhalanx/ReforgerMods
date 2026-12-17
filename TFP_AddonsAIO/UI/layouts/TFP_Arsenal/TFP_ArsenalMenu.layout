@@ -14,7 +14,7 @@ FrameWidgetClass {
     SizeY 0
     OffsetBottom 0
    }
-   Color 0 0 0 0.6
+   Color 0 0 0 0.12
   }
   FrameWidgetClass "{057145AE3A34A51E}" {
    Name "Panel"
@@ -44,7 +44,7 @@ FrameWidgetClass {
       SizeY 0
       OffsetBottom 0
      }
-     Color 0.08 0.09 0.1 0.96
+     Color 0.08 0.09 0.1 0.35
     }
     TextWidgetClass "{F2378C71419A2C2E}" {
      Name "Title"
@@ -161,7 +161,7 @@ FrameWidgetClass {
      "Ignore Cursor" 0
      Format LDR
      "Use clear color" 1
-     "Clear Color" 0.04 0.045 0.05 1
+     "Clear Color" 0.04 0.045 0.05 0
      "Blend mode" Blend
     }
     VerticalLayoutWidgetClass "{F7170533CE48A1B4}" {
