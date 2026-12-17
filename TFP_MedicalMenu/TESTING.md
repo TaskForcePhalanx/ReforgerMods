@@ -62,3 +62,27 @@ own server RPC via `SCR_PlayerController` (the same approach ACE uses).
 - Fractures are not shown yet.
 - UI texts are hard-coded English; body part and item names come from the game's localization.
 - The body figure is built from plain boxes (no silhouette texture yet).
+
+## Down / revive system
+
+See [REVIVE.md](REVIVE.md) for the rules. For a single player test:
+
+1. In `Configs/TFP_Revive/TFP_ReviveSettings.conf` temporarily set `m_bAffectAI 1` and `m_fBleedOutTime 60`.
+2. Restart Workbench (or recompile scripts), play a Game Master world, spawn an AI.
+3. Shoot the AI in the torso until it would normally die.
+
+Checklist:
+
+- [ ] The AI does not die but falls unconscious. Log: `[TFP_Revive] ... is down`.
+- [ ] Medical menu on it shows `DOWN (dies in 0:xx)` counting down, and a **Revive patient** button.
+- [ ] While it bleeds, Revive answers "Stop all bleeding first".
+- [ ] After bandaging: Revive → "Reviving..." → after 10 s "Patient revived", the AI wakes up.
+- [ ] Walking away during the 10 s gives "Revive failed: Patient is too far away".
+- [ ] Not reviving: the AI dies when the timer hits 0. Log: `died: not revived in time`.
+- [ ] A rifle headshot: down or dead? A grenade right next to it: dead? (tune the instakill factors)
+- [ ] With `m_bAffectAI 0`, let an AI shoot **you**: you go down and get the "Down" hint.
+      Pause menu → Respawn still works.
+
+Multiplayer (dedicated server + 2 clients) is the important test: revive goes through a server RPC.
+
+Please send the log lines with `TFP_Revive` and any script errors.

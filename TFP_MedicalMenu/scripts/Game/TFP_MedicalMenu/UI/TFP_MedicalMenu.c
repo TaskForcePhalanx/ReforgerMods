@@ -54,6 +54,7 @@ class TFP_MedicalMenu : ChimeraMenuBase
 
 	protected ref map<SCR_ButtonBaseComponent, IEntity> m_mItemButtons = new map<SCR_ButtonBaseComponent, IEntity>();
 	protected SCR_ButtonBaseComponent m_RemoveTourniquetButton;
+	protected SCR_ButtonBaseComponent m_ReviveButton;
 
 	protected float m_fRefreshTimer;
 	protected string m_sLastStateSignature;
@@ -215,7 +216,7 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		array<ref TFP_MedicalItemEntry> items = {};
 		TFP_MedicalMenuUtils.FindApplicableItems(m_User, m_Target, m_eSelectedGroup, items);
 
-		string signature = m_eSelectedGroup.ToString() + "|" + TFP_MedicalMenuUtils.GetBodyPartLabel(damageMan, m_eSelectedGroup);
+		string signature = m_eSelectedGroup.ToString() + "|" + TFP_MedicalMenuUtils.GetBodyPartLabel(damageMan, m_eSelectedGroup) + "|" + damageMan.TFP_IsDowned().ToString();
 		foreach (TFP_MedicalItemEntry entry : items)
 		{
 			signature += "|" + entry.m_sName + entry.m_iCount.ToString();
@@ -234,6 +235,15 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		ClearChildren(m_wItemList);
 		m_mItemButtons.Clear();
 		m_RemoveTourniquetButton = null;
+		m_ReviveButton = null;
+
+		// TFP down system: revive button for downed patients (server checks bleeding / blood rules)
+		if (damageMan.TFP_IsDowned())
+		{
+			m_ReviveButton = CreateButton(m_wItemList, "Revive patient");
+			if (m_ReviveButton)
+				m_ReviveButton.m_OnClicked.Insert(OnReviveClicked);
+		}
 
 		// e.g. "Left leg  33%  | BLEEDING"
 		CreateLabel(m_wItemList, TFP_MedicalMenuUtils.GetBodyPartLabel(damageMan, m_eSelectedGroup));
@@ -280,6 +290,16 @@ class TFP_MedicalMenu : ChimeraMenuBase
 	protected void OnRemoveTourniquetClicked(SCR_ButtonBaseComponent button)
 	{
 		TFP_MedicalTreatment.RequestRemoveTourniquet(m_User, m_Target, m_eSelectedGroup);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnReviveClicked(SCR_ButtonBaseComponent button)
+	{
+		SCR_PlayerController playerController = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (!playerController)
+			return;
+
+		playerController.TFP_RequestRevive(m_Target);
 	}
 
 	//------------------------------------------------------------------------------------------------

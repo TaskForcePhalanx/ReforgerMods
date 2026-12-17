@@ -47,4 +47,6 @@ Mods that extend these actions (e.g. ACE Medical) should work along automaticall
 
 Written against the vanilla scripts of **Reforger 1.9.0.47**.
 
+The addon also contains the TFP down / revive system (players go down instead of dying), see [REVIVE.md](REVIVE.md).
+
 For testing see [TESTING.md](TESTING.md).
