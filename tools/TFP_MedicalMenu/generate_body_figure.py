@@ -93,14 +93,43 @@ def mirror(chain_or_points):
 # Shapes are given for the screen-right half (x >= 150) and mirrored.
 SEAM = 3  # gap between neighboring parts, figure pixels
 
-TORSO_R = [(150, 64), (160, 67), (174, 72), (186, 79), (190, 92), (187, 118), (178, 150), (175, 180),
-	(182, 212), (189, 238), (186, 256), (170, 270), (150, 274)]
-UPPER_ARM_R = [(197, 92, 13.5), (203, 120, 12), (209, 150, 10.5), (213, 176, 9.5)]
-FOREARM_R = [(213, 176, 9.5), (217, 200, 9.5), (222, 228, 7.5), (225, 246, 6.5)]
-HAND_R = (227, 261, 8, 12.5)
-THIGH_R = [(169, 262, 20), (169, 290, 18), (168, 325, 14.5), (165, 362, 11)]
-CALF_R = [(165, 362, 11), (166, 388, 11.5), (165, 412, 10), (162, 442, 7)]
-FOOT_R = (166, 456, 10, 7)
+TORSO_R = [(150, 62), (160, 65), (174, 71), (190, 78), (199, 90), (198, 118), (191, 145), (183, 178),
+	(181, 205), (183, 232), (182, 252), (170, 268), (150, 272)]
+NECK = [(137, 46), (163, 46), (164, 74), (136, 74)]
+JAW = [(131, 28), (169, 28), (167, 46), (158, 56), (142, 56), (133, 46)]
+UPPER_ARM_R = [(210, 90, 16), (216, 120, 14), (220, 150, 12.5), (223, 176, 11)]
+FOREARM_R = [(223, 176, 11), (226, 200, 11), (229, 228, 8.5), (231, 246, 7.5)]
+HAND_R = (234, 263, 9, 15)
+THIGH_R = [(168, 262, 21), (169, 290, 19.5), (168, 325, 16), (166, 362, 12.5)]
+CALF_R = [(166, 362, 12.5), (167, 388, 13), (166, 415, 11), (164, 440, 9)]
+BOOT_R = [(155, 438), (175, 438), (179, 463), (153, 463)]
+
+
+# Anatomy hints baked into the fill as soft darker strokes (polylines, screen-right half, mirrored)
+DETAIL_STROKES = [
+	[(150, 102), (150, 214)],                                  # sternum / linea alba
+	[(154, 128), (164, 133), (176, 132), (189, 122)],          # lower edge of the chest muscle
+	[(157, 80), (170, 83), (186, 86)],                         # collar bone
+	[(152, 150), (166, 148)], [(152, 166), (167, 165)], [(152, 182), (167, 182)], [(152, 198), (166, 199)],  # abs
+	[(168, 146), (170, 175), (168, 205)],                      # side of the abs
+	[(176, 206), (170, 228), (158, 248)],                      # iliac line
+	[(198, 100), (205, 112), (214, 118)],                      # deltoid
+	[(219, 188), (224, 192)],                                  # elbow
+	[(160, 355), (166, 360), (172, 355)],                      # knee
+	[(162, 300), (166, 330)],                                  # thigh muscle
+	[(170, 385), (169, 410)],                                  # shin
+]
+DETAIL_STRENGTH = 0.16
+
+
+def detail_map():
+	img = new_canvas()
+	draw = ImageDraw.Draw(img)
+	for stroke in DETAIL_STROKES:
+		for pts in (stroke, mirror(stroke)):
+			draw.line([(x * SS, y * SS) for x, y in pts], fill=255, width=int(1.4 * SS), joint="curve")
+	d = ndimage.gaussian_filter(np.asarray(img, np.float32) / 255, 1.3 * SS)
+	return 1 - DETAIL_STRENGTH * np.clip(d / max(d.max(), 1e-6), 0, 1)
 
 
 def half_and_mirror(chain):
@@ -123,12 +152,12 @@ def body_regions():
 
 	arms = half_and_mirror(UPPER_ARM_R) | half_and_mirror(FOREARM_R)
 	arms |= ellipse(*HAND_R) | ellipse(FIG_W - HAND_R[0], HAND_R[1], HAND_R[2], HAND_R[3])
-	rest = ellipse(150, 32, 21, 27) | polygon([(141, 50), (159, 50), (160, 74), (140, 74)])
+	rest = ellipse(150, 28, 19, 24) | polygon(JAW, 4) | polygon(NECK)
 	rest |= polygon(TORSO_R + mirror(TORSO_R[::-1]))
 	rest |= half_and_mirror(THIGH_R) | half_and_mirror(CALF_R)
-	rest |= ellipse(*FOOT_R) | ellipse(FIG_W - FOOT_R[0], FOOT_R[1], FOOT_R[2], FOOT_R[3])
+	rest |= polygon(BOOT_R, 3) | polygon(mirror(BOOT_R), 3)
 	body = arms | rest
-	body = smooth(body, 5)
+	body = smooth(body, 4)
 
 	# Pixel coordinates in figure pixels, measured from the center line
 	ys, xs = np.mgrid[0:FIG_H * SS, 0:FIG_W * SS].astype(np.float32) / SS
@@ -263,6 +292,7 @@ def main():
 	lines = []
 	preview = Image.new("RGBA", (FIG_W * OUT_SCALE, FIG_H * OUT_SCALE), (40, 44, 48, 255))
 
+	details = detail_map()
 	for name, group in PARTS:
 		mask = body_regions()[group]
 		dist_out = ndimage.distance_transform_edt(~mask) / SS
@@ -277,7 +307,7 @@ def main():
 		crop = np.s_[y0 * SS:y1 * SS, x0 * SS:x1 * SS]
 
 		t = np.clip(dist_in[crop] / RIM, 0, 1)
-		shade = RIM_SHADE + (1 - RIM_SHADE) * (t * t * (3 - 2 * t))
+		shade = (RIM_SHADE + (1 - RIM_SHADE) * (t * t * (3 - 2 * t))) * details[crop]
 		fill_rgba = make_rgba(mask[crop], shade)
 		outline_rgba = make_rgba(outline[crop], np.ones(shade.shape, np.float32))
 
