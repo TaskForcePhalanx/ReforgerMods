@@ -1,0 +1,334 @@
+//------------------------------------------------------------------------------------------------
+//! TFP down system (Arma 3 / ACE3 style):
+//! - A hit that would kill a player puts them "down" (unconscious) instead.
+//! - Downed characters stay unconscious until a medic revives them (see TFP_Revive / medical menu).
+//! - They still die when they bleed out (blood hit zone destroyed, vanilla rule) or when the
+//!   bleed-out timer (TFP_ReviveGroupSettings.m_fBleedOutTime) runs out.
+//! - Single hits that are far above a body part's max health (big caliber headshots, explosions)
+//!   still kill instantly.
+//! - Game Master kills and the pause menu "Respawn" (CharacterControllerComponent.ForceDeath) still work.
+//!
+//! All decisions are made on the server. Downed state and remaining time are replicated for the UI.
+modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
+{
+	[RplProp()]
+	protected bool m_bTFP_Downed;
+
+	//! Remaining seconds until bleed-out, only meaningful while downed. -1 = unlimited
+	[RplProp()]
+	protected float m_fTFP_BleedOutRemaining = -1;
+
+	//! Set when the next lethal damage / Kill() must not be prevented anymore
+	protected bool m_bTFP_LethalAllowed;
+
+	protected bool m_bTFP_GoDownScheduled;
+
+	//------------------------------------------------------------------------------------------------
+	//! Replicated: true while the character is down and needs a revive
+	bool TFP_IsDowned()
+	{
+		return m_bTFP_Downed;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Replicated: seconds until the downed character dies, -1 if unlimited or not downed
+	float TFP_GetBleedOutRemaining()
+	{
+		if (!m_bTFP_Downed)
+			return -1;
+
+		return m_fTFP_BleedOutRemaining;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server only: true if death of this character must currently be turned into "down"
+	bool TFP_IsDeathPrevented()
+	{
+		if (!Replication.IsServer() || m_bTFP_LethalAllowed)
+			return false;
+
+		if (!TFP_ReviveSettings.GetFor(GetOwner()).m_bEnabled)
+			return false;
+
+		ChimeraCharacter character = ChimeraCharacter.Cast(GetOwner());
+		if (!character)
+			return false;
+
+		CharacterControllerComponent controller = character.GetCharacterController();
+		if (!controller || controller.GetLifeState() == ECharacterLifeState.DEAD)
+			return false;
+
+		// Bleeding out is a real death
+		if (m_pBloodHitZone && m_pBloodHitZone.GetDamageState() == ECharacterBloodState.DESTROYED)
+			return false;
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every killing path in script ends here (vanilla UpdateConsciousness, vehicle destruction, scenario framework, ...)
+	override void Kill(notnull Instigator instigator)
+	{
+		if (instigator.GetInstigatorType() != InstigatorType.INSTIGATOR_GM && TFP_IsDeathPrevented())
+		{
+			TFP_GoDown();
+			return;
+		}
+
+		super.Kill(instigator);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! While downed, vanilla must not wake the character up on its own
+	override protected bool ShouldBeUnconscious()
+	{
+		if (m_bTFP_Downed)
+			return true;
+
+		return super.ShouldBeUnconscious();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The down system needs unconsciousness, even if the game mode disabled it
+	override bool GetPermitUnconsciousness()
+	{
+		if (m_bTFP_Downed)
+			return true;
+
+		if (Replication.IsServer() && TFP_ReviveSettings.GetFor(GetOwner()).m_bEnabled)
+			return true;
+
+		return super.GetPermitUnconsciousness();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Runs before a hit zone takes damage (and before vanilla passes it on to other hit zones).
+	//! 1) Decide whether this hit is so heavy that it must kill (instakill rules).
+	//! 2) If the default hit zone would be destroyed, reduce the damage so the character survives with 1 HP.
+	override bool HijackDamageHandling(notnull BaseDamageContext damageContext)
+	{
+		if (Replication.IsServer() && damageContext.damageValue > 0 && TFP_IsDeathPrevented())
+		{
+			HitZone struck = damageContext.struckHitZone;
+			bool isDot = DotDamageEffect.Cast(damageContext.damageEffect) != null;
+
+			if (struck && !isDot && TFP_IsInstakill(struck, damageContext))
+			{
+				// Let this hit through unclamped and make sure the character really dies,
+				// even if the hit alone does not destroy the default hit zone
+				m_bTFP_LethalAllowed = true;
+				GetGame().GetCallqueue().Call(TFP_ExecuteInstakill);
+			}
+			else if (struck && struck == GetDefaultHitZone() && !SCR_CharacterHealthHitZone.Cast(struck))
+			{
+				// The health hit zone clamps itself (see SCR_CharacterHealthHitZone.c), this covers other default hit zones
+				float effective = struck.ComputeEffectiveDamage(damageContext, isDot);
+				float health = struck.GetHealth();
+				if (effective >= health)
+				{
+					TFP_ScheduleGoDown();
+					if (health <= 1)
+						return true; // drop the damage completely
+
+					damageContext.damageValue *= (health - 1) / effective;
+				}
+			}
+		}
+
+		return super.HijackDamageHandling(damageContext);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Instakill rules: one hit far above the max health of the struck body part
+	protected bool TFP_IsInstakill(notnull HitZone struck, notnull BaseDamageContext damageContext)
+	{
+		SCR_CharacterHitZone physical = SCR_CharacterHitZone.Cast(struck);
+		if (!physical)
+			return false;
+
+		float effective = physical.ComputeEffectiveDamage(damageContext, false);
+		float maxHealth = physical.GetMaxHealth();
+		if (maxHealth <= 0 || effective <= 0)
+			return false;
+
+		TFP_ReviveGroupSettings settings = TFP_ReviveSettings.GetFor(GetOwner());
+
+		if (settings.m_fHeadshotInstakillFactor > 0 && SCR_CharacterHeadHitZone.Cast(physical) && effective >= maxHealth * settings.m_fHeadshotInstakillFactor)
+		{
+			Print(string.Format("[TFP_Revive] Instakill: headshot %1 dmg (head max %2)", effective, maxHealth), LogLevel.DEBUG);
+			return true;
+		}
+
+		if (settings.m_fOverkillFactor > 0 && effective >= maxHealth * settings.m_fOverkillFactor)
+		{
+			Print(string.Format("[TFP_Revive] Instakill: %1 took %2 dmg (max %3)", physical.GetName(), effective, maxHealth), LogLevel.DEBUG);
+			return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TFP_ExecuteInstakill()
+	{
+		TFP_ClearDowned();
+		m_bTFP_LethalAllowed = true;
+
+		if (!IsDestroyed())
+			Kill(GetInstigator());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Go down on the next frame. Used from inside damage handling, where changing states directly is unsafe.
+	void TFP_ScheduleGoDown()
+	{
+		if (m_bTFP_Downed || m_bTFP_GoDownScheduled)
+			return;
+
+		m_bTFP_GoDownScheduled = true;
+		GetGame().GetCallqueue().Call(TFP_GoDown);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: put the character down (unconscious until revived or dead)
+	void TFP_GoDown()
+	{
+		m_bTFP_GoDownScheduled = false;
+
+		if (m_bTFP_Downed || !Replication.IsServer())
+			return;
+
+		ChimeraCharacter character = ChimeraCharacter.Cast(GetOwner());
+		if (!character)
+			return;
+
+		CharacterControllerComponent controller = character.GetCharacterController();
+		if (!controller || controller.GetLifeState() == ECharacterLifeState.DEAD)
+			return;
+
+		m_bTFP_Downed = true;
+
+		float bleedOutTime = TFP_ReviveSettings.GetFor(GetOwner()).m_fBleedOutTime;
+		if (bleedOutTime > 0)
+			m_fTFP_BleedOutRemaining = bleedOutTime;
+		else
+			m_fTFP_BleedOutRemaining = -1;
+
+		Replication.BumpMe();
+
+		UpdateConsciousness();
+
+		GetGame().GetCallqueue().Remove(TFP_UpdateDownTimer);
+		GetGame().GetCallqueue().CallLater(TFP_UpdateDownTimer, 1000, true);
+
+		Print("[TFP_Revive] " + TFP_GetCharacterName() + " is down", LogLevel.NORMAL);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server, every second while downed
+	protected void TFP_UpdateDownTimer()
+	{
+		ChimeraCharacter character = ChimeraCharacter.Cast(GetOwner());
+		CharacterControllerComponent controller;
+		if (character)
+			controller = character.GetCharacterController();
+
+		if (!m_bTFP_Downed || !controller || controller.GetLifeState() == ECharacterLifeState.DEAD)
+		{
+			TFP_ClearDowned();
+			return;
+		}
+
+		if (m_fTFP_BleedOutRemaining < 0)
+			return;
+
+		m_fTFP_BleedOutRemaining = Math.Max(m_fTFP_BleedOutRemaining - 1, 0);
+		Replication.BumpMe();
+
+		if (m_fTFP_BleedOutRemaining > 0)
+			return;
+
+		Print("[TFP_Revive] " + TFP_GetCharacterName() + " died: not revived in time", LogLevel.NORMAL);
+		TFP_ClearDowned();
+		m_bTFP_LethalAllowed = true;
+		Kill(GetInstigator());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TFP_ClearDowned()
+	{
+		GetGame().GetCallqueue().Remove(TFP_UpdateDownTimer);
+
+		if (!m_bTFP_Downed)
+			return;
+
+		m_bTFP_Downed = false;
+		m_fTFP_BleedOutRemaining = -1;
+		Replication.BumpMe();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: can this character be revived right now? reason is shown to the medic.
+	bool TFP_CanRevive(out string reason)
+	{
+		if (!m_bTFP_Downed)
+		{
+			reason = "Patient is not down";
+			return false;
+		}
+
+		if (TFP_ReviveSettings.Get().m_bReviveRequiresNoBleeding && IsBleeding())
+		{
+			reason = "Stop all bleeding first";
+			return false;
+		}
+
+		// Same rule as vanilla ShouldBeUnconscious: below this blood level nobody wakes up
+		HitZone blood = GetBloodHitZone();
+		if (blood && blood.GetDamageStateThreshold(blood.GetDamageState()) <= blood.GetDamageStateThreshold(ECharacterBloodState.UNCONSCIOUS))
+		{
+			reason = "Patient lost too much blood, give saline first";
+			return false;
+		}
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: wake the downed character up
+	bool TFP_Revive(out string reason)
+	{
+		if (!Replication.IsServer() || !TFP_CanRevive(reason))
+			return false;
+
+		TFP_ClearDowned();
+		m_bTFP_LethalAllowed = false;
+
+		float minHealth = TFP_ReviveSettings.Get().m_fReviveHealthScaled;
+		HitZone health = GetHitZoneByName("Health");
+		if (!health)
+			health = GetDefaultHitZone();
+
+		if (health && health.GetHealthScaled() < minHealth)
+			health.SetHealthScaled(minHealth);
+
+		HitZone resilience = GetResilienceHitZone();
+		if (resilience)
+			resilience.SetHealthScaled(1);
+
+		UpdateConsciousness();
+
+		Print("[TFP_Revive] " + TFP_GetCharacterName() + " was revived", LogLevel.NORMAL);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string TFP_GetCharacterName()
+	{
+		int playerId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(GetOwner());
+		if (playerId > 0)
+			return GetGame().GetPlayerManager().GetPlayerName(playerId);
+
+		return "AI " + GetOwner().ToString();
+	}
+}

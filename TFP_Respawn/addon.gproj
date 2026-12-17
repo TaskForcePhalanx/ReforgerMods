@@ -1,8 +1,0 @@
-GameProject {
- ID "TFP_Respawn"
- GUID "5B348B0FA04B27A3"
- TITLE "TFP Respawn"
- Dependencies {
-  "58D0FB3206B6F859"
- }
-}
