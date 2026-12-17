@@ -1098,9 +1098,9 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 				{
 					if (ClothNodeStorageComponent.Cast(storage))
 					{
-						array<BaseInventoryStorageComponent> owned = {};
-						storage.GetOwnedStorages(owned, 1, false);
-						foreach (BaseInventoryStorageComponent sub : owned)
+						array<BaseInventoryStorageComponent> subStorages = {};
+						storage.GetOwnedStorages(subStorages, 1, false);
+						foreach (BaseInventoryStorageComponent sub : subStorages)
 						{
 							if (SCR_UniversalInventoryStorageComponent.Cast(sub))
 								capacity += sub.GetMaxVolumeCapacity();
