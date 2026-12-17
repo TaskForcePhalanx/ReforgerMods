@@ -8,7 +8,7 @@ and a medic can bring them back. Part of the `TFP_AddonsAIO` addon (Medical Menu
 | Situation | Result |
 | --- | --- |
 | Damage that would kill (vanilla) | **Down**: unconscious, does not wake up on its own |
-| Down and not revived within `m_fBleedOutTime` (default 5 min) | Dead |
+| Downed and nobody helps | Stays down. There is no fixed timer, only blood loss and cardiac arrest kill |
 | Blood runs out (bleeding is not stopped) | Dead (vanilla rule, also while down) |
 | One hit to the head with ≥ `m_fHeadshotInstakillFactor` × head max health (after armor) | Dead instantly |
 | One hit to any body part with ≥ `m_fOverkillFactor` × its max health (explosions, big calibers) | Dead instantly |
@@ -48,7 +48,7 @@ There is no CPR / epinephrine yet, so a stopped heart only restarts through bloo
 
 ## Reviving
 
-1. Look at the downed player → **Open Medical Menu**. The status line shows `DOWN (dies in m:ss)`.
+1. Look at the downed player → **Open Medical Menu**. The status line shows `DOWN`, pulse and blood.
 2. Stop all bleeding (bandages / tourniquets). If blood is very low, give saline first.
 3. Click **Revive patient**. Stay within `m_fReviveMaxDistance` for `m_fReviveDuration` seconds.
 4. The server checks everything again and wakes the patient up with at least `m_fReviveHealthScaled` health.
@@ -65,7 +65,6 @@ Per group (`m_Players`, `m_AI`):
 | Setting | Players | AI | Meaning |
 | --- | --- | --- | --- |
 | `m_bEnabled` | 1 | 0 | Off = vanilla death rules for this group |
-| `m_fBleedOutTime` | 300 | 300 | Seconds a downed character survives, 0 = unlimited |
 | `m_fHeadshotInstakillFactor` | 3 | 2 | Headshot instakill at this multiple of head max health, 0 = never |
 | `m_fOverkillFactor` | 5 | 5 | Instakill at this multiple of any body part's max health, 0 = never |
 

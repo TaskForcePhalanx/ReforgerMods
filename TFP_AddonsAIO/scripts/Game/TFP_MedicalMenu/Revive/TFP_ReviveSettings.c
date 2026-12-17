@@ -6,9 +6,6 @@ class TFP_ReviveGroupSettings
 	[Attribute("1", desc: "Enable the down system for this group. Off = vanilla death rules.")]
 	bool m_bEnabled;
 
-	[Attribute("300", desc: "Seconds a downed character survives without being revived. 0 = unlimited", params: "0 3600")]
-	float m_fBleedOutTime;
-
 	[Attribute("2", desc: "Instant death if a single hit to the head deals at least this multiple of the head's max health (after armor). 0 = never", params: "0 100")]
 	float m_fHeadshotInstakillFactor;
 
@@ -16,11 +13,10 @@ class TFP_ReviveGroupSettings
 	float m_fOverkillFactor;
 
 	//------------------------------------------------------------------------------------------------
-	static TFP_ReviveGroupSettings Create(bool enabled, float bleedOutTime, float headshotFactor, float overkillFactor)
+	static TFP_ReviveGroupSettings Create(bool enabled, float headshotFactor, float overkillFactor)
 	{
 		TFP_ReviveGroupSettings s = new TFP_ReviveGroupSettings();
 		s.m_bEnabled = enabled;
-		s.m_fBleedOutTime = bleedOutTime;
 		s.m_fHeadshotInstakillFactor = headshotFactor;
 		s.m_fOverkillFactor = overkillFactor;
 		return s;
@@ -114,10 +110,10 @@ class TFP_ReviveSettings
 	protected TFP_ReviveSettings Complete()
 	{
 		if (!m_Players)
-			m_Players = TFP_ReviveGroupSettings.Create(true, 300, 3, 5);
+			m_Players = TFP_ReviveGroupSettings.Create(true, 3, 5);
 
 		if (!m_AI)
-			m_AI = TFP_ReviveGroupSettings.Create(false, 300, 2, 5);
+			m_AI = TFP_ReviveGroupSettings.Create(false, 2, 5);
 
 		return this;
 	}
