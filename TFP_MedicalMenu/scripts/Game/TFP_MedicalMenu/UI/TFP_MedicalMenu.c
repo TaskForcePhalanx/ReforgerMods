@@ -10,6 +10,9 @@ class TFP_MedicalMenu : ChimeraMenuBase
 	//! Vanilla text button, reused so no own button layout is needed
 	protected static const ResourceName BUTTON_LAYOUT = "{D27D044A8145DC7C}UI/layouts/WidgetLibrary/Buttons/WLib_ButtonTextUnderlined.layout";
 
+	//! Same font as the rest of the menu (widgets created from script have no font set otherwise)
+	protected static const ResourceName LABEL_FONT = "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt";
+
 	//! How often the patient state is re-read (seconds)
 	protected static const float REFRESH_INTERVAL = 0.5;
 
@@ -299,6 +302,7 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		if (!label)
 			return;
 
+		label.SetFont(LABEL_FONT);
 		label.SetExactFontSize(20);
 		label.SetText(text);
 		LayoutSlot.SetPadding(label, 0, 4, 0, 8);
