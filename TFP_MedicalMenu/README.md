@@ -39,22 +39,22 @@ Mods that extend these actions (e.g. ACE Medical) should work along automaticall
 | `Configs/System/chimeraMenus.conf` | Registers the menu (layout + class) |
 | `UI/layouts/TFP_MedicalMenu/TFP_MedicalMenu.layout` | Menu layout (panel, two columns, status lines) |
 | `scripts/.../UI/TFP_MedicalMenu.c` | Menu logic, close button |
-| `scripts/.../UI/TFP_MedicalBodyFigure.c` | Clickable body silhouette (built from script) |
-| `UI/Textures/TFP_MedicalMenu/BodyFigure/` | Silhouette textures, one fill + one outline per body part |
+| `scripts/.../UI/TFP_MedicalBodyFigure.c` | Clickable body figure, drawn from script with a CanvasWidget |
+| `scripts/.../UI/TFP_MedicalBodyFigureShapes.c` | Generated outline polygons and triangles of the 7 body parts |
 | `scripts/.../Medical/TFP_MedicalTreatment.c` | Takes the item in hand and performs the vanilla action |
 | `scripts/.../Medical/TFP_MedicalMenuUtils.c` | Reads patient state, finds applicable items and actions |
 | `scripts/.../UserActions/SCR_InspectCasualtyUserAction.c` | "Inspect casualty" now opens the menu |
 | `scripts/.../UserActions/SCR_HealingUserAction.c` | Getter for the consumable type of vanilla actions |
 
-## Body figure textures
+## Body figure
 
-Each body part is a grayscale texture tinted from script, so one set of textures covers every health color.
-The source is the front view drawing `tools/TFP_MedicalMenu/body_source.png` (made by TFP).
-`tools/TFP_MedicalMenu/generate_body_figure.py` (Python 3 with numpy, scipy, Pillow, opencv-python-headless)
-cuts the figure out, removes the highlights baked into the drawing, splits it into the 7 hit zones and writes the `.png` source, the `.edds` and the `.edds.meta` for every part and
-prints the `CreatePart(...)` lines for `TFP_MedicalBodyFigure.c`. `tools/TFP_MedicalMenu/preview.png` shows the result.
-To change the drawing, replace `body_source.png` (adjust the cut lines at the top of the script if needed), run it and paste the printed lines into the script file.
-The GUIDs are derived from the file paths, so they stay the same when the script is re-run.
+The figure is drawn from script as vector shapes (`CanvasWidget` with filled triangle meshes and outlines), colored
+by health. It uses **no textures**, so there is nothing to import in Workbench.
+The shapes come from the front view drawing `tools/TFP_MedicalMenu/body_source.png` (made by TFP):
+`tools/TFP_MedicalMenu/generate_body_figure.py` (Python 3 with numpy, scipy, Pillow, opencv-python-headless) cuts the
+figure out, splits it into the 7 hit zones, traces and triangulates the outlines and writes
+`TFP_MedicalBodyFigureShapes.c`. `tools/TFP_MedicalMenu/preview.png` shows the result.
+To change the drawing, replace `body_source.png` (adjust the cut lines at the top of the script if needed) and run the script.
 
 Written against the vanilla scripts of **Reforger 1.9.0.47**.
 
