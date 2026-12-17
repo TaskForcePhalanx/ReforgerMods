@@ -55,6 +55,7 @@ class TFP_MedicalMenu : ChimeraMenuBase
 	protected ref map<SCR_ButtonBaseComponent, IEntity> m_mItemButtons = new map<SCR_ButtonBaseComponent, IEntity>();
 	protected SCR_ButtonBaseComponent m_RemoveTourniquetButton;
 	protected SCR_ButtonBaseComponent m_ReviveButton;
+	protected SCR_ButtonBaseComponent m_CPRButton;
 
 	protected float m_fRefreshTimer;
 	protected string m_sLastStateSignature;
@@ -219,7 +220,7 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		array<ref TFP_MedicalItemEntry> items = {};
 		TFP_MedicalMenuUtils.FindApplicableItems(m_User, m_Target, m_eSelectedGroup, items);
 
-		string signature = m_eSelectedGroup.ToString() + "|" + TFP_MedicalMenuUtils.GetBodyPartLabel(damageMan, m_eSelectedGroup) + "|" + damageMan.TFP_IsDowned().ToString();
+		string signature = m_eSelectedGroup.ToString() + "|" + TFP_MedicalMenuUtils.GetBodyPartLabel(damageMan, m_eSelectedGroup) + "|" + damageMan.TFP_IsDowned().ToString() + damageMan.TFP_GetPulse().ToString() + damageMan.TFP_IsCPRActive().ToString();
 		foreach (TFP_MedicalItemEntry entry : items)
 		{
 			signature += "|" + entry.m_sName + entry.m_iCount.ToString();
@@ -239,10 +240,23 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		m_mItemButtons.Clear();
 		m_RemoveTourniquetButton = null;
 		m_ReviveButton = null;
+		m_CPRButton = null;
 
 		// TFP down system: revive button for downed patients (server checks bleeding / blood rules)
 		if (damageMan.TFP_IsDowned())
 		{
+			// No pulse: CPR first, a revive is only possible with a heartbeat
+			if (damageMan.TFP_GetPulse() == 0)
+			{
+				if (damageMan.TFP_IsCPRActive())
+					m_CPRButton = CreateButton(m_wItemList, "Stop CPR");
+				else
+					m_CPRButton = CreateButton(m_wItemList, "Start CPR");
+
+				if (m_CPRButton)
+					m_CPRButton.m_OnClicked.Insert(OnCPRClicked);
+			}
+
 			m_ReviveButton = CreateButton(m_wItemList, "Revive patient");
 			if (m_ReviveButton)
 				m_ReviveButton.m_OnClicked.Insert(OnReviveClicked);
@@ -293,6 +307,20 @@ class TFP_MedicalMenu : ChimeraMenuBase
 	protected void OnRemoveTourniquetClicked(SCR_ButtonBaseComponent button)
 	{
 		TFP_MedicalTreatment.RequestRemoveTourniquet(m_User, m_Target, m_eSelectedGroup);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnCPRClicked(SCR_ButtonBaseComponent button)
+	{
+		SCR_PlayerController playerController = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (!playerController)
+			return;
+
+		SCR_CharacterDamageManagerComponent damageMan = TFP_MedicalMenuUtils.GetDamageManager(m_Target);
+		if (damageMan && damageMan.TFP_IsCPRActive())
+			playerController.TFP_RequestStopCPR(m_Target);
+		else
+			playerController.TFP_RequestCPR(m_Target);
 	}
 
 	//------------------------------------------------------------------------------------------------

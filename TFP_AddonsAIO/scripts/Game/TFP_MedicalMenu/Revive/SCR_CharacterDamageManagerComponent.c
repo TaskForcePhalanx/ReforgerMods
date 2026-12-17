@@ -19,6 +19,24 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 	protected float m_fTFP_BleedOutRemaining = -1;
 
 	//! Set when the next lethal damage / Kill() must not be prevented anymore
+	//! Heart rate in beats per minute while downed, 0 = cardiac arrest (no pulse), -1 = not downed
+	[RplProp()]
+	protected int m_iTFP_Pulse = -1;
+
+	//! Seconds until death by cardiac arrest, -1 = heart is beating
+	[RplProp()]
+	protected float m_fTFP_ArrestRemaining = -1;
+
+	//! True while a medic performs CPR on this character
+	[RplProp()]
+	protected bool m_bTFP_CPRActive;
+
+	//! Server: player id of the medic doing CPR, -1 = none
+	protected int m_iTFP_CPRMedicId = -1;
+
+	//! Server: seconds of the current CPR cycle
+	protected float m_fTFP_CPRProgress;
+
 	protected bool m_bTFP_LethalAllowed;
 
 	protected bool m_bTFP_GoDownScheduled;
@@ -28,6 +46,33 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 	bool TFP_IsDowned()
 	{
 		return m_bTFP_Downed;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Replicated: heart rate (bpm) of a downed character. 0 = no pulse, -1 = not downed
+	int TFP_GetPulse()
+	{
+		if (!m_bTFP_Downed)
+			return -1;
+
+		return m_iTFP_Pulse;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Replicated: true while somebody performs CPR on this character
+	bool TFP_IsCPRActive()
+	{
+		return m_bTFP_Downed && m_bTFP_CPRActive;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Replicated: seconds until a character without pulse dies, -1 if the heart is beating
+	float TFP_GetArrestRemaining()
+	{
+		if (!m_bTFP_Downed)
+			return -1;
+
+		return m_fTFP_ArrestRemaining;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -217,6 +262,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		Replication.BumpMe();
 
 		UpdateConsciousness();
+		TFP_UpdatePulse();
 
 		GetGame().GetCallqueue().Remove(TFP_UpdateDownTimer);
 		GetGame().GetCallqueue().CallLater(TFP_UpdateDownTimer, 1000, true);
@@ -239,6 +285,17 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return;
 		}
 
+		TFP_UpdateCPR();
+
+		if (TFP_UpdatePulse())
+		{
+			Print("[TFP_Revive] " + TFP_GetCharacterName() + " died: cardiac arrest", LogLevel.NORMAL);
+			TFP_ClearDowned();
+			m_bTFP_LethalAllowed = true;
+			Kill(GetInstigator());
+			return;
+		}
+
 		if (m_fTFP_BleedOutRemaining < 0)
 			return;
 
@@ -255,6 +312,189 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Server, once per second while downed. Heart rate follows the blood level: it rises while blood drops
+	//! (60 bpm at full blood up to 140 bpm just above the cardiac arrest level) and stops below that level.
+	//! Returns true if the character has been without pulse for too long and must die.
+	protected bool TFP_UpdatePulse()
+	{
+		TFP_ReviveSettings settings = TFP_ReviveSettings.Get();
+		float blood = 1;
+		HitZone bloodHZ = GetBloodHitZone();
+		if (bloodHZ)
+			blood = bloodHZ.GetHealthScaled();
+
+		int pulse;
+		float arrest = m_fTFP_ArrestRemaining;
+		float limit = settings.m_fCardiacArrestBloodScaled;
+
+		// Once the heart has stopped it only restarts with CPR, not by itself when blood is restored
+		if (blood < limit || m_iTFP_Pulse == 0)
+		{
+			pulse = 0;
+			if (arrest < 0)
+				arrest = settings.m_fCardiacArrestTimeout;
+			else if (!m_bTFP_CPRActive)
+				arrest = Math.Max(arrest - 1, 0);
+		}
+		else
+		{
+			float lost = 0;
+			if (limit < 1)
+				lost = Math.Clamp((1 - blood) / (1 - limit), 0, 1);
+
+			pulse = Math.Round(60 + lost * 80);
+			arrest = -1;
+		}
+
+		if (pulse != m_iTFP_Pulse || arrest != m_fTFP_ArrestRemaining)
+		{
+			m_iTFP_Pulse = pulse;
+			m_fTFP_ArrestRemaining = arrest;
+			Replication.BumpMe();
+		}
+
+		return arrest == 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: can the given player start CPR on this character?
+	bool TFP_CanStartCPR(out string reason)
+	{
+		if (!m_bTFP_Downed)
+		{
+			reason = "Patient is not down";
+			return false;
+		}
+
+		if (m_iTFP_Pulse != 0)
+		{
+			reason = "Patient has a pulse, CPR is not needed";
+			return false;
+		}
+
+		if (m_bTFP_CPRActive)
+		{
+			reason = "CPR is already being performed";
+			return false;
+		}
+
+		HitZone blood = GetBloodHitZone();
+		if (blood && blood.GetHealthScaled() < TFP_ReviveSettings.Get().m_fCardiacArrestBloodScaled)
+		{
+			reason = "Not enough blood for CPR to work, give saline first";
+			return false;
+		}
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: a medic starts CPR. The cardiac arrest timer pauses while CPR is performed
+	bool TFP_StartCPR(int medicPlayerId, out string reason)
+	{
+		if (!Replication.IsServer() || !TFP_CanStartCPR(reason))
+			return false;
+
+		m_bTFP_CPRActive = true;
+		m_iTFP_CPRMedicId = medicPlayerId;
+		m_fTFP_CPRProgress = 0;
+		Replication.BumpMe();
+
+		Print("[TFP_Revive] CPR started on " + TFP_GetCharacterName(), LogLevel.NORMAL);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: stop CPR. reason is sent to the medic, if there is one
+	void TFP_StopCPR(string reason, bool success = false)
+	{
+		if (!m_bTFP_CPRActive)
+			return;
+
+		int medicId = m_iTFP_CPRMedicId;
+		m_bTFP_CPRActive = false;
+		m_iTFP_CPRMedicId = -1;
+		Replication.BumpMe();
+
+		TFP_SendCPRFeedback(medicId, reason, success);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: medic that currently performs CPR (player id), -1 = none
+	int TFP_GetCPRMedicId()
+	{
+		return m_iTFP_CPRMedicId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TFP_SendCPRFeedback(int medicId, string message, bool success)
+	{
+		if (medicId <= 0 || message.IsEmpty())
+			return;
+
+		SCR_PlayerController controller = SCR_PlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(medicId));
+		if (controller)
+			controller.TFP_SendFeedback(message, success);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server, once per second while downed: check the medic and roll for a restart after every cycle
+	protected void TFP_UpdateCPR()
+	{
+		if (!m_bTFP_CPRActive)
+			return;
+
+		if (m_iTFP_Pulse != 0)
+		{
+			TFP_StopCPR("");
+			return;
+		}
+
+		SCR_ChimeraCharacter medic = SCR_ChimeraCharacter.Cast(GetGame().GetPlayerManager().GetPlayerControlledEntity(m_iTFP_CPRMedicId));
+		CharacterControllerComponent medicController;
+		if (medic)
+			medicController = medic.GetCharacterController();
+
+		if (!medic || !medicController || medicController.GetLifeState() != ECharacterLifeState.ALIVE)
+		{
+			TFP_StopCPR("CPR stopped: you are incapacitated", false);
+			return;
+		}
+
+		TFP_ReviveSettings settings = TFP_ReviveSettings.Get();
+		if (vector.Distance(medic.GetOrigin(), GetOwner().GetOrigin()) > settings.m_fReviveMaxDistance)
+		{
+			TFP_StopCPR("CPR stopped: patient is too far away", false);
+			return;
+		}
+
+		m_fTFP_CPRProgress += 1;
+		if (m_fTFP_CPRProgress < settings.m_fCPRCycleSeconds)
+			return;
+
+		m_fTFP_CPRProgress = 0;
+
+		HitZone blood = GetBloodHitZone();
+		if (blood && blood.GetHealthScaled() < settings.m_fCardiacArrestBloodScaled)
+		{
+			TFP_StopCPR("CPR stopped: not enough blood, give saline first", false);
+			return;
+		}
+
+		if (Math.RandomFloat01() >= settings.m_fCPRSuccessChance)
+		{
+			TFP_SendCPRFeedback(m_iTFP_CPRMedicId, "CPR continues, no heartbeat yet...", true);
+			return;
+		}
+
+		// Any non-zero value releases the cardiac arrest latch, TFP_UpdatePulse sets the real heart rate right after this
+		m_iTFP_Pulse = 1;
+		m_fTFP_ArrestRemaining = -1;
+		Print("[TFP_Revive] CPR restarted the heart of " + TFP_GetCharacterName(), LogLevel.NORMAL);
+		TFP_StopCPR("Heartbeat restored", true);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void TFP_ClearDowned()
 	{
 		GetGame().GetCallqueue().Remove(TFP_UpdateDownTimer);
@@ -264,6 +504,10 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 
 		m_bTFP_Downed = false;
 		m_fTFP_BleedOutRemaining = -1;
+		m_iTFP_Pulse = -1;
+		m_fTFP_ArrestRemaining = -1;
+		m_bTFP_CPRActive = false;
+		m_iTFP_CPRMedicId = -1;
 		Replication.BumpMe();
 	}
 
@@ -283,8 +527,20 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return false;
 		}
 
-		// Same rule as vanilla ShouldBeUnconscious: below this blood level nobody wakes up
+		if (m_iTFP_Pulse == 0)
+		{
+			reason = "Patient has no pulse, restore blood volume (saline) first";
+			return false;
+		}
+
 		HitZone blood = GetBloodHitZone();
+		if (blood && blood.GetHealthScaled() < TFP_ReviveSettings.Get().m_fReviveMinBloodScaled)
+		{
+			reason = "Not enough blood to wake up (" + Math.Round(blood.GetHealthScaled() * 100).ToString() + "%), give saline first";
+			return false;
+		}
+
+		// Same rule as vanilla ShouldBeUnconscious: below this blood level nobody wakes up
 		if (blood && blood.GetDamageStateThreshold(blood.GetDamageState()) <= blood.GetDamageStateThreshold(ECharacterBloodState.UNCONSCIOUS))
 		{
 			reason = "Patient lost too much blood, give saline first";

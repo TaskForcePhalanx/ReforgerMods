@@ -87,6 +87,13 @@ Checklist:
 
 - [ ] Mission header: add a TFP Revive section with different player/AI values and check they apply.
 
+- [ ] Pulse shows in the menu (bpm rises as blood drops). Bleed a downed player until blood < 20%: `NO PULSE`
+      with countdown. Saline brings the pulse back, otherwise death after 120 s (`died: cardiac arrest`).
+- [ ] No pulse: menu shows `NO PULSE, CPR needed`. Saline alone does NOT bring the pulse back.
+- [ ] **Start CPR** → "Performing CPR..." → within a few cycles "Heartbeat restored" and a bpm value shows. Arrest timer pauses meanwhile.
+- [ ] Walking away stops CPR with a message. **Stop CPR** works. Second medic cannot start CPR while one is active.
+- [ ] Revive is refused below 50% blood ("Not enough blood to wake up").
+
 Multiplayer (dedicated server + 2 clients) is the important test: revive goes through a server RPC.
 
 Please send the log lines with `TFP_Revive` and any script errors.

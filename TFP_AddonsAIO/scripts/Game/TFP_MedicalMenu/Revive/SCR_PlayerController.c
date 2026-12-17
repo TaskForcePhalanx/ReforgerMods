@@ -64,55 +64,110 @@ modded class SCR_PlayerController : PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server: medic and patient state, distance, revive rules
-	protected bool TFP_CheckRevive(RplId patientId, out string reason)
+	//! Client: ask the server to start CPR on the given downed character
+	void TFP_RequestCPR(IEntity patient)
+	{
+		if (patient)
+			Rpc(RpcAsk_TFP_StartCPR, Replication.FindItemId(patient));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: stop the CPR this player performs
+	void TFP_RequestStopCPR(IEntity patient)
+	{
+		if (patient)
+			Rpc(RpcAsk_TFP_StopCPR, Replication.FindItemId(patient));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_TFP_StartCPR(RplId patientId)
+	{
+		string reason;
+		SCR_CharacterDamageManagerComponent damageManager = TFP_FindPatient(patientId, reason);
+		if (!damageManager || !damageManager.TFP_StartCPR(GetPlayerId(), reason))
+		{
+			TFP_SendFeedback(reason, false);
+			return;
+		}
+
+		TFP_SendFeedback("Performing CPR... stay close to the patient", true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_TFP_StopCPR(RplId patientId)
+	{
+		SCR_CharacterDamageManagerComponent damageManager = TFP_ReviveUtils.GetDamageManager(SCR_ChimeraCharacter.Cast(Replication.FindItem(patientId)));
+		if (damageManager && damageManager.TFP_GetCPRMedicId() == GetPlayerId())
+			damageManager.TFP_StopCPR("CPR stopped", true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: checks medic and patient state and distance, returns the patient's damage manager
+	protected SCR_CharacterDamageManagerComponent TFP_FindPatient(RplId patientId, out string reason)
 	{
 		SCR_ChimeraCharacter medic = SCR_ChimeraCharacter.Cast(GetControlledEntity());
 		if (!medic)
 		{
 			reason = "No medic";
-			return false;
+			return null;
 		}
 
 		CharacterControllerComponent medicController = medic.GetCharacterController();
 		if (!medicController || medicController.GetLifeState() != ECharacterLifeState.ALIVE)
 		{
 			reason = "You are incapacitated";
-			return false;
+			return null;
 		}
 
 		SCR_ChimeraCharacter patient = SCR_ChimeraCharacter.Cast(Replication.FindItem(patientId));
 		if (!patient || patient == medic)
 		{
 			reason = "No patient";
-			return false;
+			return null;
 		}
 
 		CharacterControllerComponent patientController = patient.GetCharacterController();
 		if (!patientController || patientController.GetLifeState() == ECharacterLifeState.DEAD)
 		{
 			reason = "Patient is dead";
-			return false;
+			return null;
 		}
 
 		if (vector.Distance(medic.GetOrigin(), patient.GetOrigin()) > TFP_ReviveSettings.Get().m_fReviveMaxDistance)
 		{
 			reason = "Patient is too far away";
-			return false;
+			return null;
 		}
 
 		SCR_CharacterDamageManagerComponent damageManager = TFP_ReviveUtils.GetDamageManager(patient);
 		if (!damageManager)
-		{
 			reason = "No patient";
-			return false;
-		}
 
-		return damageManager.TFP_CanRevive(reason);
+		return damageManager;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: medic and patient state, distance, revive rules
+	protected bool TFP_CheckRevive(RplId patientId, out string reason)
+	{
+		SCR_CharacterDamageManagerComponent patientDamageManager = TFP_FindPatient(patientId, reason);
+		if (!patientDamageManager)
+			return false;
+
+		return patientDamageManager.TFP_CanRevive(reason);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void TFP_SendReviveFeedback(string message, bool success)
+	{
+		TFP_SendFeedback(message, success);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: show a message in the medic's menu and as a hint
+	void TFP_SendFeedback(string message, bool success)
 	{
 		Rpc(RpcDo_TFP_ReviveFeedback, message, success);
 	}
