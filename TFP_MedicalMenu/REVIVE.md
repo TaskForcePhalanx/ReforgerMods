@@ -16,7 +16,7 @@ and a medic can bring them back. Part of the `TFP_MedicalMenu` addon, so no extr
 | Downed player uses **Respawn** in the pause menu | Dead (give up) |
 | Normal vanilla knockout (resilience) | Unchanged, wakes up on its own |
 
-Only players are affected by default (`m_bAffectAI`).
+Players and AI have **separate** values (e.g. players survive a hit up to 3x a body part's health, AI only 2x). AI is off by default.
 
 ## Reviving
 
@@ -27,17 +27,24 @@ Only players are affected by default (`m_bAffectAI`).
 
 There is no animation yet: the medic only has to stay close.
 
-## Settings
+## Settings (mission maker)
 
-`Configs/TFP_Revive/TFP_ReviveSettings.conf` (open it in Workbench or edit the text):
+Everything can be set per mission: in the mission header (`SCR_MissionHeader`, section **TFP Revive**) in the
+World Editor. If it is left empty, `Configs/TFP_Revive/TFP_ReviveSettings.conf` is used. Only the server reads them.
+
+Per group (`m_Players`, `m_AI`):
+
+| Setting | Players | AI | Meaning |
+| --- | --- | --- | --- |
+| `m_bEnabled` | 1 | 0 | Off = vanilla death rules for this group |
+| `m_fBleedOutTime` | 300 | 300 | Seconds a downed character survives, 0 = unlimited |
+| `m_fHeadshotInstakillFactor` | 3 | 2 | Headshot instakill at this multiple of head max health, 0 = never |
+| `m_fOverkillFactor` | 5 | 5 | Instakill at this multiple of any body part's max health, 0 = never |
+
+Global:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `m_bEnabled` | 1 | Off = vanilla death rules |
-| `m_bAffectAI` | 0 | Also apply to AI |
-| `m_fBleedOutTime` | 300 | Seconds a downed character survives, 0 = unlimited |
-| `m_fHeadshotInstakillFactor` | 2 | Headshot instakill threshold, 0 = never |
-| `m_fOverkillFactor` | 5 | Instakill threshold for any body part, 0 = never |
 | `m_bReviveRequiresNoBleeding` | 1 | All bleeding must be stopped before a revive |
 | `m_fReviveDuration` | 10 | Revive time in seconds |
 | `m_fReviveMaxDistance` | 3 | Max medic distance in meters |

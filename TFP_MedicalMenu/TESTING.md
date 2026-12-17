@@ -67,7 +67,7 @@ own server RPC via `SCR_PlayerController` (the same approach ACE uses).
 
 See [REVIVE.md](REVIVE.md) for the rules. For a single player test:
 
-1. In `Configs/TFP_Revive/TFP_ReviveSettings.conf` temporarily set `m_bAffectAI 1` and `m_fBleedOutTime 60`.
+1. In `Configs/TFP_Revive/TFP_ReviveSettings.conf` temporarily set `m_AI` → `m_bEnabled 1` and `m_fBleedOutTime 60`.
 2. Restart Workbench (or recompile scripts), play a Game Master world, spawn an AI.
 3. Shoot the AI in the torso until it would normally die.
 
@@ -80,8 +80,10 @@ Checklist:
 - [ ] Walking away during the 10 s gives "Revive failed: Patient is too far away".
 - [ ] Not reviving: the AI dies when the timer hits 0. Log: `died: not revived in time`.
 - [ ] A rifle headshot: down or dead? A grenade right next to it: dead? (tune the instakill factors)
-- [ ] With `m_bAffectAI 0`, let an AI shoot **you**: you go down and get the "Down" hint.
+- [ ] With AI disabled, let an AI shoot **you**: you go down and get the "Down" hint.
       Pause menu → Respawn still works.
+
+- [ ] Mission header: add a TFP Revive section with different player/AI values and check they apply.
 
 Multiplayer (dedicated server + 2 clients) is the important test: revive goes through a server RPC.
 

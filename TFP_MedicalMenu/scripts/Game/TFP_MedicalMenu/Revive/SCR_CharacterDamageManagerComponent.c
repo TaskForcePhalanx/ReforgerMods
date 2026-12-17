@@ -3,7 +3,7 @@
 //! - A hit that would kill a player puts them "down" (unconscious) instead.
 //! - Downed characters stay unconscious until a medic revives them (see TFP_Revive / medical menu).
 //! - They still die when they bleed out (blood hit zone destroyed, vanilla rule) or when the
-//!   bleed-out timer (TFP_ReviveSettings.m_fBleedOutTime) runs out.
+//!   bleed-out timer (TFP_ReviveGroupSettings.m_fBleedOutTime) runs out.
 //! - Single hits that are far above a body part's max health (big caliber headshots, explosions)
 //!   still kill instantly.
 //! - Game Master kills and the pause menu "Respawn" (CharacterControllerComponent.ForceDeath) still work.
@@ -47,11 +47,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		if (!Replication.IsServer() || m_bTFP_LethalAllowed)
 			return false;
 
-		TFP_ReviveSettings settings = TFP_ReviveSettings.Get();
-		if (!settings.m_bEnabled)
-			return false;
-
-		if (!settings.m_bAffectAI && !EntityUtils.IsPlayer(GetOwner()))
+		if (!TFP_ReviveSettings.GetFor(GetOwner()).m_bEnabled)
 			return false;
 
 		ChimeraCharacter character = ChimeraCharacter.Cast(GetOwner());
@@ -99,8 +95,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		if (m_bTFP_Downed)
 			return true;
 
-		TFP_ReviveSettings settings = TFP_ReviveSettings.Get();
-		if (settings.m_bEnabled && (settings.m_bAffectAI || EntityUtils.IsPlayer(GetOwner())))
+		if (Replication.IsServer() && TFP_ReviveSettings.GetFor(GetOwner()).m_bEnabled)
 			return true;
 
 		return super.GetPermitUnconsciousness();
@@ -156,7 +151,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		if (maxHealth <= 0 || effective <= 0)
 			return false;
 
-		TFP_ReviveSettings settings = TFP_ReviveSettings.Get();
+		TFP_ReviveGroupSettings settings = TFP_ReviveSettings.GetFor(GetOwner());
 
 		if (settings.m_fHeadshotInstakillFactor > 0 && SCR_CharacterHeadHitZone.Cast(physical) && effective >= maxHealth * settings.m_fHeadshotInstakillFactor)
 		{
@@ -213,7 +208,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 
 		m_bTFP_Downed = true;
 
-		float bleedOutTime = TFP_ReviveSettings.Get().m_fBleedOutTime;
+		float bleedOutTime = TFP_ReviveSettings.GetFor(GetOwner()).m_fBleedOutTime;
 		if (bleedOutTime > 0)
 			m_fTFP_BleedOutRemaining = bleedOutTime;
 		else
