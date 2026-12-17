@@ -143,8 +143,10 @@ class TFP_MedicalMenuUtils
 			int pulse = downedDamageMan.TFP_GetPulse();
 			if (pulse > 0)
 				summary += "  |  Pulse: " + pulse.ToString() + " bpm";
+			else if (pulse == 0 && downedDamageMan.TFP_IsCPRActive())
+				summary += "  |  NO PULSE, CPR in progress";
 			else if (pulse == 0)
-				summary += "  |  NO PULSE (dies in " + TFP_ReviveUtils.FormatTime(downedDamageMan.TFP_GetArrestRemaining()) + ")";
+				summary += "  |  NO PULSE, CPR needed (dies in " + TFP_ReviveUtils.FormatTime(downedDamageMan.TFP_GetArrestRemaining()) + ")";
 		}
 		else if (controller && controller.IsUnconscious())
 			summary += "  |  UNCONSCIOUS";
