@@ -91,7 +91,7 @@ modded class SCR_PlayerController : PlayerController
 			return;
 		}
 
-		TFP_SendFeedback("Performing CPR... stay close to the patient", true);
+		TFP_SendFeedback("Performing CPR... to stop: leave the position (exit key), walk away, or open the medical menu and press Stop CPR", true);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -28,6 +28,7 @@ class TFP_CPRHelperCompartment : GenericEntity
 	protected SCR_ChimeraCharacter m_Performer;
 	protected bool m_bEntered;
 	protected bool m_bDeleted;
+	protected bool m_bSeenInside;
 	protected int m_iDeleteTries;
 
 	//------------------------------------------------------------------------------------------------
@@ -142,6 +143,22 @@ class TFP_CPRHelperCompartment : GenericEntity
 	protected bool IsPerformerInside()
 	{
 		return m_Performer && m_Performer.GetParent() == this;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: true if the medic was inside the helper before but has left it on his own (exit key, moved away)
+	bool HasPerformerLeft()
+	{
+		if (m_bTerminate || !Replication.IsServer())
+			return false;
+
+		if (IsPerformerInside())
+		{
+			m_bSeenInside = true;
+			return false;
+		}
+
+		return m_bSeenInside;
 	}
 
 	//------------------------------------------------------------------------------------------------
