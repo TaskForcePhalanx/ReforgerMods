@@ -53,7 +53,9 @@ FrameWidgetClass {
         Padding 0 0 0 6
        }
        Text "Medical Menu"
-       Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt"
+       FontProperties FontProperties "{4D570B467E97E9D8}" {
+        Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt"
+       }
        "Font Size" 32
        "Min Font Size" 32
       }
@@ -63,7 +65,9 @@ FrameWidgetClass {
         Padding 0 0 0 12
        }
        Text ""
-       Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+       FontProperties FontProperties "{E956212C630F54BC}" {
+        Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+       }
        "Font Size" 20
        "Min Font Size" 20
        Wrap 1
@@ -95,7 +99,9 @@ FrameWidgetClass {
         Padding 0 8 0 4
        }
        Text ""
-       Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+       FontProperties FontProperties "{E352A645F45846F5}" {
+        Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+       }
        "Font Size" 18
        "Min Font Size" 18
        Wrap 1
@@ -105,7 +111,9 @@ FrameWidgetClass {
        Slot LayoutSlot "{55F027777F201DB7}" {
        }
        Text "[ESC] Close"
-       Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+       FontProperties FontProperties "{4BF33FF8E863D237}" {
+        Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+       }
        "Font Size" 16
        "Min Font Size" 16
        Color 0.7 0.7 0.7 1
