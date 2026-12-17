@@ -54,7 +54,18 @@ Known unknowns: the kneeling position next to the patient (tuned for a patient l
 Vanilla reference: the blood hit zone knocks a character out at about 33% blood (value from the vanilla prefab as
 quoted by a workshop mod, not in the script source). Where vanilla death by blood loss is exactly is not known yet.
 
-There is no CPR / epinephrine yet, so a stopped heart only restarts through blood.
+## Morphine and epinephrine
+
+- **Morphine** (vanilla item) still heals over time. Additionally it lowers the heart rate of a downed patient by
+  `m_fMorphinePulseReduction` bpm while it is active (`m_fMorphineDuration` s). **Overdose:** if `m_iMorphineOverdoseDoses`
+  doses are active at the same time, or a dose is given with blood below `m_fMorphineLowBloodScaled` (then with
+  `m_fMorphineLowBloodArrestChance`), the heart stops. A character that is not down goes down in cardiac arrest.
+  Only CPR brings the heart back. Needs the revive system enabled for that character (player/AI group).
+- **Epinephrine** (`Prefabs/Items/Medicine/TFP_EpinephrineInjection.et`, our own item, inherits the vanilla morphine
+  injector) can only be given to a downed patient in cardiac arrest. For `m_fEpinephrineDuration` s the CPR success
+  chance is raised by `m_fEpinephrineCPRBonus`. It reports the vanilla MORPHINE consumable type, so the vanilla
+  injector action and the medical menu can use it without changing the character prefab.
+  It is not in any loadout yet: place it from the Workbench resource browser, or add it to a mission/arsenal.
 
 ## Reviving
 
@@ -92,6 +103,13 @@ Global:
 | `m_fCPRCycleSeconds` | 15 | Seconds per CPR cycle |
 | `m_fCPRSuccessChance` | 0.3 | Chance per cycle that the heart restarts |
 | `m_bCPRAnimation` | 1 | Play the CPR animation (medic kneels next to the patient) |
+| `m_fMorphinePulseReduction` | 15 | bpm less while morphine is active |
+| `m_fMorphineDuration` | 300 | Seconds a morphine dose stays active |
+| `m_iMorphineOverdoseDoses` | 3 | Active doses at once that cause cardiac arrest (0 = no overdose) |
+| `m_fMorphineLowBloodScaled` | 0.3 | Below this blood level every dose may cause cardiac arrest |
+| `m_fMorphineLowBloodArrestChance` | 0.5 | Chance of that |
+| `m_fEpinephrineCPRBonus` | 0.4 | Added to the CPR success chance |
+| `m_fEpinephrineDuration` | 180 | Seconds epinephrine stays active |
 
 The two instakill factors are first guesses and need tuning in game: the log prints the damage of every
 instakill (`[TFP_Revive] Instakill ...`, log level DEBUG).

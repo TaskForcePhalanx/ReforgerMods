@@ -41,6 +41,10 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 
 	protected bool m_bTFP_GoDownScheduled;
 
+	//! Server: world times (ms) at which the active morphine doses / the epinephrine wear off
+	protected ref array<float> m_aTFP_MorphineEnds = {};
+	protected float m_fTFP_EpinephrineEnd;
+
 	//------------------------------------------------------------------------------------------------
 	//! Replicated: true while the character is down and needs a revive
 	bool TFP_IsDowned()
@@ -316,6 +320,8 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 				lost = Math.Clamp((1 - blood) / (1 - limit), 0, 1);
 
 			pulse = Math.Round(60 + lost * 80);
+			if (TFP_GetActiveMorphineDoses() > 0)
+				pulse = Math.Max(pulse - settings.m_fMorphinePulseReduction, 30);
 			arrest = -1;
 		}
 
@@ -327,6 +333,109 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		}
 
 		return arrest == 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected float TFP_Now()
+	{
+		return GetGame().GetWorld().GetWorldTime();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: number of morphine doses that are still active
+	int TFP_GetActiveMorphineDoses()
+	{
+		float now = TFP_Now();
+		for (int i = m_aTFP_MorphineEnds.Count() - 1; i >= 0; i--)
+		{
+			if (m_aTFP_MorphineEnds[i] <= now)
+				m_aTFP_MorphineEnds.Remove(i);
+		}
+
+		return m_aTFP_MorphineEnds.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: epinephrine still active?
+	bool TFP_IsEpinephrineActive()
+	{
+		return m_fTFP_EpinephrineEnd > TFP_Now();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: a morphine dose was given. Lowers the heart rate while it is active, too many doses at once
+	//! (or any dose with very low blood, by chance) cause a cardiac arrest.
+	void TFP_OnMorphine(int medicPlayerId)
+	{
+		if (!Replication.IsServer())
+			return;
+
+		TFP_ReviveSettings settings = TFP_ReviveSettings.Get();
+		TFP_GetActiveMorphineDoses();
+		m_aTFP_MorphineEnds.Insert(TFP_Now() + settings.m_fMorphineDuration * 1000);
+
+		bool overdose;
+		if (settings.m_iMorphineOverdoseDoses > 0 && m_aTFP_MorphineEnds.Count() >= settings.m_iMorphineOverdoseDoses)
+			overdose = true;
+
+		HitZone bloodHZ = GetBloodHitZone();
+		if (!overdose && bloodHZ && bloodHZ.GetHealthScaled() < settings.m_fMorphineLowBloodScaled && Math.RandomFloat01() < settings.m_fMorphineLowBloodArrestChance)
+			overdose = true;
+
+		Print("[TFP_Revive] Morphine given to " + TFP_GetCharacterName() + ", active doses " + m_aTFP_MorphineEnds.Count() + ", overdose " + overdose, LogLevel.NORMAL);
+
+		if (m_bTFP_Downed)
+			TFP_UpdatePulse();
+
+		if (!overdose || !TFP_IsDeathPrevented())
+			return;
+
+		m_aTFP_MorphineEnds.Clear();
+
+		if (!m_bTFP_Downed)
+			TFP_GoDown();
+
+		if (!m_bTFP_Downed)
+			return;
+
+		// Latch the cardiac arrest, only CPR brings the heart back
+		m_iTFP_Pulse = 0;
+		m_fTFP_ArrestRemaining = TFP_ReviveSettings.Get().m_fCardiacArrestTimeout;
+		Replication.BumpMe();
+
+		TFP_SendCPRFeedback(medicPlayerId, "Overdose! The heart stopped, start CPR", false);
+		Print("[TFP_Revive] Morphine overdose: cardiac arrest of " + TFP_GetCharacterName(), LogLevel.NORMAL);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: can epinephrine be given? Only to a downed patient without pulse, not twice.
+	bool TFP_CanGiveEpinephrine(out string reason)
+	{
+		if (!m_bTFP_Downed || m_iTFP_Pulse != 0)
+		{
+			reason = "Epinephrine only helps a patient in cardiac arrest";
+			return false;
+		}
+
+		if (TFP_IsEpinephrineActive())
+		{
+			reason = "Epinephrine is already active";
+			return false;
+		}
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: epinephrine was given, raises the CPR success chance for a while
+	void TFP_OnEpinephrine(int medicPlayerId)
+	{
+		if (!Replication.IsServer())
+			return;
+
+		m_fTFP_EpinephrineEnd = TFP_Now() + TFP_ReviveSettings.Get().m_fEpinephrineDuration * 1000;
+		TFP_SendCPRFeedback(medicPlayerId, "Epinephrine given, CPR is more likely to restart the heart", true);
+		Print("[TFP_Revive] Epinephrine given to " + TFP_GetCharacterName(), LogLevel.NORMAL);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -517,7 +626,11 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return;
 		}
 
-		if (Math.RandomFloat01() >= settings.m_fCPRSuccessChance)
+		float chance = settings.m_fCPRSuccessChance;
+		if (TFP_IsEpinephrineActive())
+			chance += settings.m_fEpinephrineCPRBonus;
+
+		if (Math.RandomFloat01() >= chance)
 		{
 			TFP_SendCPRFeedback(m_iTFP_CPRMedicId, "CPR continues, no heartbeat yet...", true);
 			return;
@@ -544,6 +657,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		TFP_StopCPRAnimation();
 		m_bTFP_CPRActive = false;
 		m_iTFP_CPRMedicId = -1;
+		m_fTFP_EpinephrineEnd = 0;
 		Replication.BumpMe();
 	}
 
