@@ -28,6 +28,7 @@ class TFP_MedicalMenu : ChimeraMenuBase
 
 	//! Same font as the rest of the menu (widgets created from script have no font set otherwise)
 	protected static const ResourceName LABEL_FONT = "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt";
+	protected static const ResourceName REGULAR_FONT = "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt";
 
 	//! Must match the Panel size in TFP_MedicalMenu.layout (panel is centered on screen)
 	protected static const float PANEL_WIDTH = 1100;
@@ -93,6 +94,8 @@ class TFP_MedicalMenu : ChimeraMenuBase
 			Close();
 			return;
 		}
+
+		ApplyVanillaStyle(root);
 
 		// Item list takes the space right of the body figure
 		FrameSlot.SetAnchorMin(m_wItemList, 0, 0);
@@ -266,7 +269,8 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		}
 
 		// e.g. "Left leg  33%  | BLEEDING"
-		CreateLabel(m_wItemList, TFP_MedicalMenuUtils.GetBodyPartLabel(damageMan, m_eSelectedGroup));
+		CreateHeaderRow(m_wItemList, TFP_MedicalMenuUtils.GetBodyPartLabel(damageMan, m_eSelectedGroup));
+		CreateSubHeader(m_wItemList, "Treatment");
 
 		if (damageMan.GetGroupTourniquetted(m_eSelectedGroup))
 		{
@@ -350,9 +354,9 @@ class TFP_MedicalMenu : ChimeraMenuBase
 
 		m_wFeedback.SetText(message);
 		if (success)
-			m_wFeedback.SetColor(Color.FromRGBA(200, 230, 200, 255));
+			m_wFeedback.SetColor(UIColors.CONFIRM);
 		else
-			m_wFeedback.SetColor(Color.FromRGBA(255, 120, 100, 255));
+			m_wFeedback.SetColor(UIColors.WARNING);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -367,12 +371,12 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		FrameSlot.SetPos(container, PANEL_WIDTH * 0.5 - CLOSE_BUTTON_SIZE - 10, -PANEL_HEIGHT * 0.5 + 10);
 		FrameSlot.SetSize(container, CLOSE_BUTTON_SIZE, CLOSE_BUTTON_SIZE);
 
-		Widget background = workspace.CreateWidget(WidgetType.ImageWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.BLEND | WidgetFlags.STRETCH | WidgetFlags.IGNORE_CURSOR, Color.FromRGBA(160, 40, 30, 255), 1, container);
+		Widget background = workspace.CreateWidget(WidgetType.ImageWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.BLEND | WidgetFlags.STRETCH | WidgetFlags.IGNORE_CURSOR, UIColors.BACKGROUND_HOVERED, 1, container);
 		FrameSlot.SetAnchorMin(background, 0, 0);
 		FrameSlot.SetAnchorMax(background, 1, 1);
 		FrameSlot.SetOffsets(background, 0, 0, 0, 0);
 
-		TextWidget text = TextWidget.Cast(workspace.CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, Color.FromRGBA(255, 255, 255, 255), 2, container));
+		TextWidget text = TextWidget.Cast(workspace.CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, UIColors.CONTRAST_COLOR, 2, container));
 		if (text)
 		{
 			FrameSlot.SetAnchorMin(text, 0.5, 0.5);
@@ -415,14 +419,94 @@ class TFP_MedicalMenu : ChimeraMenuBase
 	//------------------------------------------------------------------------------------------------
 	protected void CreateLabel(Widget parent, string text)
 	{
-		TextWidget label = TextWidget.Cast(GetGame().GetWorkspace().CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE, Color.FromRGBA(220, 220, 220, 255), 0, parent));
+		TextWidget label = TextWidget.Cast(GetGame().GetWorkspace().CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE, UIColors.NEUTRAL_ACTIVE_STANDBY, 0, parent));
+		if (!label)
+			return;
+
+		label.SetFont(REGULAR_FONT);
+		label.SetExactFontSize(22);
+		label.SetText(text);
+		LayoutSlot.SetPadding(label, 16, 8, 0, 8);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Header row in the vanilla attribute style: orange tinted translucent bar
+	protected void CreateHeaderRow(Widget parent, string text)
+	{
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+
+		Widget row = workspace.CreateWidget(WidgetType.OverlayWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 0, parent);
+		if (!row)
+			return;
+
+		LayoutSlot.SetPadding(row, 0, 0, 0, 8);
+		LayoutSlot.SetHorizontalAlign(row, LayoutHorizontalAlign.Stretch);
+
+		Widget background = workspace.CreateWidget(WidgetType.ImageWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.BLEND | WidgetFlags.STRETCH | WidgetFlags.IGNORE_CURSOR, UIColors.CONTRAST_DEFAULT, 0, row);
+		if (background)
+		{
+			AlignableSlot.SetHorizontalAlign(background, LayoutHorizontalAlign.Stretch);
+			AlignableSlot.SetVerticalAlign(background, LayoutVerticalAlign.Stretch);
+		}
+
+		TextWidget label = TextWidget.Cast(workspace.CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, UIColors.NEUTRAL_INFORMATION, 2, row));
+		if (!label)
+			return;
+
+		label.SetFont(REGULAR_FONT);
+		label.SetExactFontSize(24);
+		label.SetText(text);
+		AlignableSlot.SetPadding(label, 16, 10, 12, 10);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Orange sub header (like "Entity properties" in the vanilla editor)
+	protected void CreateSubHeader(Widget parent, string text)
+	{
+		TextWidget label = TextWidget.Cast(GetGame().GetWorkspace().CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE, UIColors.CONTRAST_COLOR, 0, parent));
 		if (!label)
 			return;
 
 		label.SetFont(LABEL_FONT);
-		label.SetExactFontSize(20);
+		label.SetExactFontSize(22);
 		label.SetText(text);
-		LayoutSlot.SetPadding(label, 0, 4, 0, 8);
+		LayoutSlot.SetPadding(label, 0, 4, 0, 6);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Colors from vanilla UIColors (layout only holds the structure)
+	protected void ApplyVanillaStyle(Widget root)
+	{
+		Widget w = root.FindAnyWidget("PanelBackground");
+		if (w)
+			w.SetColor(Color.FromSRGBA(14, 18, 20, 225));
+
+		w = root.FindAnyWidget("Background");
+		if (w)
+			w.SetColor(Color.FromSRGBA(0, 0, 0, 110));
+
+		w = root.FindAnyWidget("TabBackground");
+		if (w)
+			w.SetColor(UIColors.CONTRAST_COLOR);
+
+		w = root.FindAnyWidget("TabLine");
+		if (w)
+			w.SetColor(UIColors.CONTRAST_COLOR);
+
+		w = root.FindAnyWidget("TabText");
+		if (w)
+			w.SetColor(Color.FromSRGBA(14, 18, 20, 255));
+
+		w = root.FindAnyWidget("StatusBackground");
+		if (w)
+			w.SetColor(UIColors.BACKGROUND_DEFAULT);
+
+		if (m_wTitle)
+			m_wTitle.SetColor(UIColors.NEUTRAL_INFORMATION);
+
+		TextWidget hint = TextWidget.Cast(root.FindAnyWidget("Hint"));
+		if (hint)
+			hint.SetColor(UIColors.IDLE_DISABLED);
 	}
 
 	//------------------------------------------------------------------------------------------------

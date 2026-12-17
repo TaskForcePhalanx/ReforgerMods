@@ -261,12 +261,12 @@ class TFP_MedicalBodyFigure
 
 		if (selected)
 		{
-			line.m_iColor = Color.FromRGBA(255, 255, 255, 255).PackToInt();
+			line.m_iColor = UIColors.CONTRAST_COLOR.PackToInt();
 			line.m_fWidth = OUTLINE_WIDTH_SELECTED * scale;
 		}
 		else if (m_bHasHover && part.m_eGroup == m_eHovered)
 		{
-			line.m_iColor = Color.FromRGBA(190, 190, 190, 255).PackToInt();
+			line.m_iColor = UIColors.HIGHLIGHTED.PackToInt();
 			line.m_fWidth = OUTLINE_WIDTH_SELECTED * scale;
 		}
 		else

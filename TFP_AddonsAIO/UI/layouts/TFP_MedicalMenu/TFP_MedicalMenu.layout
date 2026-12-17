@@ -14,7 +14,7 @@ FrameWidgetClass {
     SizeY 0
     OffsetBottom 0
    }
-   Color 0 0 0 0.55
+   Color 0 0 0 0.45
   }
   OverlayWidgetClass "{74BFE30C0FE4C1DF}" {
    Name "Panel"
@@ -37,40 +37,122 @@ FrameWidgetClass {
       HorizontalAlign 3
       VerticalAlign 3
      }
-     Color 0.08 0.09 0.1 0.95
+     Color 0.012 0.016 0.018 0.88
     }
     VerticalLayoutWidgetClass "{F62B5CA2D0A4EBA7}" {
      Name "Content"
      Slot OverlayWidgetSlot "{9A036FFEA0052EA9}" {
       HorizontalAlign 3
       VerticalAlign 3
-      Padding 24 20 24 20
+      Padding 50 36 50 20
      }
      {
       TextWidgetClass "{2816B48D44CFBF26}" {
        Name "Title"
        Slot LayoutSlot "{151EADE2211FD66E}" {
-        Padding 0 0 0 6
+        Padding 0 0 0 14
        }
-       Text "Medical Menu"
+       Text "Medical menu"
        FontProperties FontProperties "{4D570B467E97E9D8}" {
         Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt"
        }
-       "Font Size" 32
-       "Min Font Size" 32
+       "Font Size" 38
+       "Min Font Size" 38
       }
-      TextWidgetClass "{4C7C1ECDD699F35F}" {
-       Name "PatientStatus"
-       Slot LayoutSlot "{B5993B2D51EEAF00}" {
+      OverlayWidgetClass "{A1B2C3D4E5F60718}" {
+       Name "TabBar"
+       Slot LayoutSlot "{A1B2C3D4E5F60719}" {
         Padding 0 0 0 12
        }
-       Text ""
-       FontProperties FontProperties "{E956212C630F54BC}" {
-        Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+       {
+        FrameWidgetClass "{A1B2C3D4E5F6071A}" {
+         Name "TabLineFrame"
+         Slot OverlayWidgetSlot "{A1B2C3D4E5F6071B}" {
+          HorizontalAlign 3
+          VerticalAlign 3
+         }
+         {
+          ImageWidgetClass "{A1B2C3D4E5F60730}" {
+           Name "TabLine"
+           Slot FrameWidgetSlot "{A1B2C3D4E5F60731}" {
+            Anchor 0 1 1 1
+            PositionX 0
+            OffsetLeft 0
+            PositionY 0
+            OffsetTop -3
+            SizeX 0
+            OffsetRight 0
+            SizeY 0
+            OffsetBottom 0
+           }
+           Color 0.76 0.39 0.078 1
+          }
+         }
+        }
+        OverlayWidgetClass "{A1B2C3D4E5F6071C}" {
+         Name "Tab"
+         Slot OverlayWidgetSlot "{A1B2C3D4E5F6071D}" {
+          HorizontalAlign 0
+          VerticalAlign 3
+         }
+         {
+          ImageWidgetClass "{A1B2C3D4E5F6071E}" {
+           Name "TabBackground"
+           Slot OverlayWidgetSlot "{A1B2C3D4E5F6071F}" {
+            HorizontalAlign 3
+            VerticalAlign 3
+           }
+           Color 0.76 0.39 0.078 1
+          }
+          TextWidgetClass "{A1B2C3D4E5F60720}" {
+           Name "TabText"
+           Slot OverlayWidgetSlot "{A1B2C3D4E5F60721}" {
+            HorizontalAlign 3
+            VerticalAlign 3
+            Padding 24 8 40 8
+           }
+           Text "Patient"
+           FontProperties FontProperties "{A1B2C3D4E5F60722}" {
+            Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+           }
+           "Font Size" 22
+           "Min Font Size" 22
+           Color 0.012 0.016 0.018 1
+          }
+         }
+        }
        }
-       "Font Size" 20
-       "Min Font Size" 20
-       Wrap 1
+      }
+      OverlayWidgetClass "{A1B2C3D4E5F60723}" {
+       Name "StatusRow"
+       Slot LayoutSlot "{A1B2C3D4E5F60724}" {
+        Padding 0 0 0 14
+       }
+       {
+        ImageWidgetClass "{A1B2C3D4E5F60725}" {
+         Name "StatusBackground"
+         Slot OverlayWidgetSlot "{A1B2C3D4E5F60726}" {
+          HorizontalAlign 3
+          VerticalAlign 3
+         }
+         Color 0 0 0 0.4
+        }
+        TextWidgetClass "{4C7C1ECDD699F35F}" {
+         Name "PatientStatus"
+         Slot OverlayWidgetSlot "{B5993B2D51EEAF00}" {
+          HorizontalAlign 3
+          VerticalAlign 3
+          Padding 16 10 16 10
+         }
+         Text ""
+         FontProperties FontProperties "{E956212C630F54BC}" {
+          Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+         }
+         "Font Size" 24
+         "Min Font Size" 24
+         Wrap 1
+        }
+       }
       }
       FrameWidgetClass "{25F9E406112364A9}" {
        Name "Columns"
@@ -103,8 +185,8 @@ FrameWidgetClass {
        FontProperties FontProperties "{E352A645F45846F5}" {
         Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
        }
-       "Font Size" 18
-       "Min Font Size" 18
+       "Font Size" 20
+       "Min Font Size" 20
        Wrap 1
       }
       TextWidgetClass "{1448B8DED0C3CAF9}" {
@@ -117,7 +199,7 @@ FrameWidgetClass {
        }
        "Font Size" 16
        "Min Font Size" 16
-       Color 0.7 0.7 0.7 1
+       Color 0.5 0.5 0.5 1
       }
      }
     }
