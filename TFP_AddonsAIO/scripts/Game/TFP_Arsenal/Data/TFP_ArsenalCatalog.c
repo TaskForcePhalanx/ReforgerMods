@@ -137,6 +137,8 @@ class TFP_ArsenalCatalog
 			}
 		}
 
+		AddOwnItems(byPrefab);
+
 		// Deterministic order: sort by prefab name
 		array<string> prefabs = {};
 		foreach (ResourceName prefab, TFP_ArsenalCatalogEntry entry : byPrefab)
@@ -158,6 +160,38 @@ class TFP_ArsenalCatalog
 
 		PrintFormat("[TFP_Arsenal] Catalog built: %1 items (checksum %2)", m_aEntries.Count(), GetChecksum());
 		return !m_aEntries.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! TFP items that are not in any vanilla entity catalog (the vanilla catalogs cannot be extended without
+	//! overriding every faction file). They are offered for all factions.
+	protected void AddOwnItems(notnull map<ResourceName, ref TFP_ArsenalCatalogEntry> byPrefab)
+	{
+		ResourceName epinephrine = "{EE13D1EBA6F2C4D2}Prefabs/Items/Medicine/TFP_EpinephrineInjection.et";
+		if (byPrefab.Contains(epinephrine) || !TFP_ArsenalCategoryHelper.IsSupported(SCR_EArsenalItemType.HEAL, SCR_EArsenalItemMode.CONSUMABLE))
+			return;
+
+		TFP_ArsenalCatalogEntry entry = new TFP_ArsenalCatalogEntry();
+		entry.m_sPrefab = epinephrine;
+		entry.m_sName = "Epinephrine Injection";
+		entry.m_eItemType = SCR_EArsenalItemType.HEAL;
+		entry.m_eItemMode = SCR_EArsenalItemMode.CONSUMABLE;
+		entry.m_eCategory = TFP_ArsenalCategoryHelper.FromArsenalItem(entry.m_eItemType, entry.m_eItemMode);
+
+		FactionManager factionManager = GetGame().GetFactionManager();
+		if (factionManager)
+		{
+			array<Faction> factions = {};
+			factionManager.GetFactionsList(factions);
+			foreach (Faction faction : factions)
+			{
+				SCR_Faction scrFaction = SCR_Faction.Cast(faction);
+				if (scrFaction)
+					entry.m_aFactionKeys.Insert(scrFaction.GetFactionKey());
+			}
+		}
+
+		byPrefab.Insert(epinephrine, entry);
 	}
 
 	//------------------------------------------------------------------------------------------------
