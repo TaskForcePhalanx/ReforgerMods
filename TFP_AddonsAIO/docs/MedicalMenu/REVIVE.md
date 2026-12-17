@@ -30,12 +30,16 @@ A revive needs **two things**: a pulse and enough blood.
 
 ## CPR
 
-1. Medical menu on a patient without pulse → **Start CPR**. It needs blood above the cardiac arrest level
-   (give saline first if it is lower).
-2. While CPR runs, the cardiac arrest timer is paused. After every `m_fCPRCycleSeconds` (15 s) there is a
+1. Medical menu on a patient without pulse → **Start CPR**.
+2. While CPR runs, the cardiac arrest timer starts over every second, so **CPR keeps the patient alive** as long as it
+   goes on, even with very little blood.
+3. The heart can only restart when blood is above the cardiac arrest level. Until then CPR just keeps the patient alive
+   (a second medic gives saline). After every `m_fCPRCycleSeconds` (15 s) with enough blood there is a
    `m_fCPRSuccessChance` (30%) chance that the heart restarts ("Heartbeat restored").
-3. CPR stops on success, with **Stop CPR**, when the medic is too far away or incapacitated, or if blood drops too low.
-4. Then bandage, give saline up to the minimum blood level and **Revive patient**.
+4. CPR stops on success, with **Stop CPR**, or when the medic is too far away or incapacitated. The timer then runs again.
+5. Then bandage, give saline up to the minimum blood level and **Revive patient**.
+
+Vanilla blood loss death (blood hit zone empty) can still not be stopped by CPR.
 
 **CPR animation (experimental).** While CPR runs, the medic is put into an invisible one-seat helper
 (`Prefabs/Helpers/TFP_CPRHelperCompartment.et`) next to the patient. Its animation graph plays the vanilla clips

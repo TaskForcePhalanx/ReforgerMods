@@ -304,7 +304,9 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			pulse = 0;
 			if (arrest < 0)
 				arrest = settings.m_fCardiacArrestTimeout;
-			else if (!m_bTFP_CPRActive)
+			else if (m_bTFP_CPRActive)
+				arrest = settings.m_fCardiacArrestTimeout; // CPR keeps the patient alive: the timer starts over every second
+			else
 				arrest = Math.Max(arrest - 1, 0);
 		}
 		else
@@ -346,13 +348,6 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		if (m_bTFP_CPRActive)
 		{
 			reason = "CPR is already being performed";
-			return false;
-		}
-
-		HitZone blood = GetBloodHitZone();
-		if (blood && blood.GetHealthScaled() < TFP_ReviveSettings.Get().m_fCardiacArrestBloodScaled)
-		{
-			reason = "Not enough blood for CPR to work, give saline first";
 			return false;
 		}
 
@@ -514,10 +509,11 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 
 		m_fTFP_CPRProgress = 0;
 
+		// Too little blood for the heart to restart: CPR only keeps the patient alive, saline has to bring the blood back
 		HitZone blood = GetBloodHitZone();
 		if (blood && blood.GetHealthScaled() < settings.m_fCardiacArrestBloodScaled)
 		{
-			TFP_StopCPR("CPR stopped: not enough blood, give saline first", false);
+			TFP_SendCPRFeedback(m_iTFP_CPRMedicId, "Keep going. Blood is too low for the heart to restart, give saline", true);
 			return;
 		}
 
