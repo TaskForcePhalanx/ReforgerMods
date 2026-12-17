@@ -221,6 +221,9 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		TFP_MedicalMenuUtils.FindApplicableItems(m_User, m_Target, m_eSelectedGroup, items);
 
 		string signature = m_eSelectedGroup.ToString() + "|" + TFP_MedicalMenuUtils.GetBodyPartLabel(damageMan, m_eSelectedGroup) + "|" + damageMan.TFP_IsDowned().ToString() + damageMan.TFP_GetPulse().ToString() + damageMan.TFP_IsCPRActive().ToString();
+		if (damageMan.TFP_GetPulse() == 0 && !damageMan.TFP_IsCPRActive())
+			signature += "|" + Math.Round(damageMan.TFP_GetArrestRemaining()).ToString();
+
 		foreach (TFP_MedicalItemEntry entry : items)
 		{
 			signature += "|" + entry.m_sName + entry.m_iCount.ToString();

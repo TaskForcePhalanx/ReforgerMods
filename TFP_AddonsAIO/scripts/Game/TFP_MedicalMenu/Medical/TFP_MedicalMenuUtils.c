@@ -143,7 +143,7 @@ class TFP_MedicalMenuUtils
 			else if (pulse == 0 && downedDamageMan.TFP_IsCPRActive())
 				summary += "  |  NO PULSE, CPR in progress";
 			else if (pulse == 0)
-				summary += "  |  NO PULSE, CPR needed";
+				summary += "  |  NO PULSE, dies in " + TFP_ReviveUtils.FormatTime(downedDamageMan.TFP_GetArrestRemaining()) + ", CPR needed";
 		}
 		else if (controller && controller.IsUnconscious())
 			summary += "  |  UNCONSCIOUS";
