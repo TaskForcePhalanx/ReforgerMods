@@ -22,6 +22,7 @@ Usage: python generate_body_figure.py   (writes into TFP_MedicalMenu/UI/Textures
 """
 
 import hashlib
+import io
 import os
 import struct
 
@@ -197,26 +198,35 @@ def make_rgba(alpha_ss, shade_ss):
 	return out
 
 
+def bc3_blocks(img):
+	"""BC3 (DXT5) block data of one mip level, without any file header (Pillow writes the DDS container)."""
+	buf = io.BytesIO()
+	img.save(buf, "DDS", pixel_format="DXT5")
+	data = buf.getvalue()
+	size = max(1, (img.width + 3) // 4) * max(1, (img.height + 3) // 4) * 16
+	assert len(data) == 128 + size, (len(data), size)
+	return data[128:]
+
+
 def write_edds(path, img):
-	"""Enfusion .edds: DDS header (with ENF1 marker) + DX10 header, uncompressed B8G8R8A8,
-	mip table and mip data ordered from the smallest mip to the largest, every block stored as COPY."""
+	"""Enfusion .edds, laid out like the vanilla/ACE textures: DDS header with ENF1 marker, DX10 header,
+	mip table and mip data ordered from the smallest mip to the largest, every block stored as COPY.
+	Format: BC3 (DXGI 77), which keeps the alpha channel."""
 	mips = [img]
 	while mips[-1].width > 1 or mips[-1].height > 1:
 		w = max(1, mips[-1].width // 2)
 		h = max(1, mips[-1].height // 2)
 		mips.append(mips[-1].resize((w, h), Image.BOX))
 
-	header = bytearray(148)
-	struct.pack_into("<4sIIIIIII", header, 0, b"DDS ", 124, 0x000A100F, img.height, img.width, img.width * 4, 0, len(mips))
-	header[36:40] = b"ENF1"
-	struct.pack_into("<II4sIIIII", header, 76, 32, 0x4, b"DX10", 32, 0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF000000)
-	struct.pack_into("<I", header, 108, 0x401008)  # COMPLEX | TEXTURE | MIPMAP
-	struct.pack_into("<IIIII", header, 128, 87, 3, 0, 1, 0)  # DXGI_FORMAT_B8G8R8A8_UNORM, TEXTURE2D
+	blocks = [bc3_blocks(mip) for mip in reversed(mips)]
 
-	blocks = []
-	for mip in reversed(mips):
-		r, g, b, a = mip.split()
-		blocks.append(Image.merge("RGBA", (b, g, r, a)).tobytes())
+	header = bytearray(148)
+	# flags: CAPS | HEIGHT | WIDTH | PIXELFORMAT | MIPMAPCOUNT | LINEARSIZE, linear size = size of the largest mip
+	struct.pack_into("<4sIIIIIII", header, 0, b"DDS ", 124, 0x000A1007, img.height, img.width, len(blocks[-1]), 0, len(mips))
+	header[36:40] = b"ENF1"
+	struct.pack_into("<II4s", header, 76, 32, 0x4, b"DX10")  # pixel format: FourCC DX10, no masks
+	struct.pack_into("<I", header, 108, 0x401008)  # COMPLEX | TEXTURE | MIPMAP
+	struct.pack_into("<IIIII", header, 128, 77, 3, 0, 1, 0)  # DXGI_FORMAT_BC3_UNORM, TEXTURE2D
 
 	with open(path, "wb") as f:
 		f.write(header)

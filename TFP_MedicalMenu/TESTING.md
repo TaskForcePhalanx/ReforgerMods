@@ -34,7 +34,8 @@ Checklist:
 - [ ] The menu opens and the mouse cursor is visible.
 - [ ] The body figure is a human silhouette (head, chest, abdomen, arms, legs) with dark outlines, not boxes.
   If the parts are invisible or plain rectangles, the textures were not loaded: check the log for
-  `TFP_BodyFigure_*.edds` errors (see README, "Body figure textures").
+  `TFP_BodyFigure_*.edds` errors (see README, "Body figure textures"). If Workbench lists the `.edds.meta` files as
+  "metafile without corresponding resource", close Workbench, delete `TFP_MedicalMenu/resourceDatabase.rdb` and start it again.
 - [ ] The body figure shows 7 parts colored by health; bleeding parts show a blood drop icon.
 - [ ] Clicking a body part selects it (white outline) and updates the item list. Hover shows a grey outline.
 - [ ] The red X in the top right corner closes the menu.
