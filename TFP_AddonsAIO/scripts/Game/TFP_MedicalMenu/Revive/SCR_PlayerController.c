@@ -98,7 +98,8 @@ modded class SCR_PlayerController : PlayerController
 			return;
 		}
 
-		TFP_SendFeedback("Performing CPR... to stop: leave the position (exit key), walk away, or open the medical menu and press Stop CPR", true);
+		TFP_SendFeedback("Performing CPR... stay close to the patient", true);
+		TFP_SetCPRHint(true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -177,6 +178,23 @@ modded class SCR_PlayerController : PlayerController
 	void TFP_SendFeedback(string message, bool success)
 	{
 		Rpc(RpcDo_TFP_ReviveFeedback, message, success);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: show / hide the "stop CPR" key hint for the medic
+	void TFP_SetCPRHint(bool show)
+	{
+		Rpc(RpcDo_TFP_CPRHint, show);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_TFP_CPRHint(bool show)
+	{
+		if (show)
+			SCR_HintManagerComponent.ShowCustomHint("<action name='GetOut'/> Stop CPR (or walk away from the patient)", "CPR", 0);
+		else
+			SCR_HintManagerComponent.HideHint();
 	}
 
 	//------------------------------------------------------------------------------------------------
