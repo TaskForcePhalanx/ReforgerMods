@@ -25,8 +25,21 @@ A revive needs **two things**: a pulse and enough blood.
 - The heart rate of a downed character follows the blood level: about 60 bpm at full blood, rising to about
   140 bpm just above the cardiac arrest level. It is shown in the medical menu (`Pulse: 92 bpm`).
 - Below `m_fCardiacArrestBloodScaled` the heart stops (`NO PULSE`). Without a pulse the character dies after
-  `m_fCardiacArrestTimeout` seconds, unless blood is restored (saline) above the level, which brings the pulse back.
+  `m_fCardiacArrestTimeout` seconds. The heart does **not** restart by itself, not even when blood is restored: it needs **CPR**.
 - Revive additionally needs blood ≥ `m_fReviveMinBloodScaled`.
+
+## CPR
+
+1. Medical menu on a patient without pulse → **Start CPR**. It needs blood above the cardiac arrest level
+   (give saline first if it is lower).
+2. While CPR runs, the cardiac arrest timer is paused. After every `m_fCPRCycleSeconds` (15 s) there is a
+   `m_fCPRSuccessChance` (30%) chance that the heart restarts ("Heartbeat restored").
+3. CPR stops on success, with **Stop CPR**, when the medic is too far away or incapacitated, or if blood drops too low.
+4. Then bandage, give saline up to the minimum blood level and **Revive patient**.
+
+**No animation yet.** Vanilla ships the clips (`anims/anm/player/injury/p_cro_revive_CPR_in/loop/out.anm`, found via
+ACE-Anvil's `ACE_Medical_CPR.asi`), but playing them needs a helper compartment prefab with an animation graph,
+which has to be built and tested in Workbench. Until then CPR is "stay close and wait".
 
 Vanilla reference: the blood hit zone knocks a character out at about 33% blood (value from the vanilla prefab as
 quoted by a workshop mod, not in the script source). Where vanilla death by blood loss is exactly is not known yet.
@@ -67,6 +80,8 @@ Global:
 | `m_fReviveMinBloodScaled` | 0.5 | Blood level (0..1) needed to revive. Vanilla knocks out at ~33% |
 | `m_fCardiacArrestBloodScaled` | 0.2 | Below this blood level the heart stops |
 | `m_fCardiacArrestTimeout` | 120 | Seconds without pulse before death |
+| `m_fCPRCycleSeconds` | 15 | Seconds per CPR cycle |
+| `m_fCPRSuccessChance` | 0.3 | Chance per cycle that the heart restarts |
 
 The two instakill factors are first guesses and need tuning in game: the log prints the damage of every
 instakill (`[TFP_Revive] Instakill ...`, log level DEBUG).

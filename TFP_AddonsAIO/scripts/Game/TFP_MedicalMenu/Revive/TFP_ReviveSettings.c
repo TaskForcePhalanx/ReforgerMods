@@ -63,6 +63,12 @@ class TFP_ReviveSettings
 	[Attribute("120", desc: "Seconds a character can stay without pulse before dying. Blood has to be restored (saline) before that", params: "1 600")]
 	float m_fCardiacArrestTimeout;
 
+	[Attribute("15", desc: "Seconds per CPR cycle. After each cycle there is a chance the heart restarts", params: "1 120")]
+	float m_fCPRCycleSeconds;
+
+	[Attribute("0.3", desc: "Chance (0..1) per CPR cycle that the heart restarts. Needs blood above the cardiac arrest level", params: "0 1")]
+	float m_fCPRSuccessChance;
+
 	protected static ref TFP_ReviveSettings s_FileSettings;
 
 	//------------------------------------------------------------------------------------------------
@@ -93,6 +99,8 @@ class TFP_ReviveSettings
 				s_FileSettings.m_fReviveMinBloodScaled = 0.5;
 				s_FileSettings.m_fCardiacArrestBloodScaled = 0.2;
 				s_FileSettings.m_fCardiacArrestTimeout = 120;
+				s_FileSettings.m_fCPRCycleSeconds = 15;
+				s_FileSettings.m_fCPRSuccessChance = 0.3;
 			}
 
 			s_FileSettings.Complete();
