@@ -87,17 +87,18 @@ class TFP_ArsenalServer
 		if (mode < TFP_EArsenalMode.VANILLA || mode > TFP_EArsenalMode.WHITELIST)
 			return;
 
-		if (!whitelist)
-			whitelist = {};
+		array<int> mask = {};
+		if (whitelist)
+			mask.Copy(whitelist);
 
 		// Never store more mask words than the catalog needs
 		TFP_ArsenalCatalog catalog = TFP_ArsenalCatalog.GetInstance();
-		if (catalog && whitelist.Count() > catalog.GetMaskSize())
-			whitelist.Resize(catalog.GetMaskSize());
+		if (catalog && mask.Count() > catalog.GetMaskSize())
+			mask.Resize(catalog.GetMaskSize());
 
-		arsenal.TFP_SetConfig_S(mode, whitelist);
+		arsenal.TFP_SetConfig_S(mode, mask);
 		playerController.TFP_Arsenal_SendFeedback("Arsenal saved", true);
-		PrintFormat("[TFP_Arsenal] Player %1 set an arsenal to mode %2 (%3 mask words)", playerId, typename.EnumToString(TFP_EArsenalMode, mode), whitelist.Count());
+		PrintFormat("[TFP_Arsenal] Player %1 set an arsenal to mode %2 (%3 mask words)", playerId, typename.EnumToString(TFP_EArsenalMode, mode), mask.Count());
 	}
 
 	//------------------------------------------------------------------------------------------------
