@@ -164,7 +164,7 @@ FrameWidgetClass {
      "Clear Color" 0.04 0.045 0.05 1
      "Blend mode" Blend
     }
-    HorizontalLayoutWidgetClass "{F7170533CE48A1B4}" {
+    VerticalLayoutWidgetClass "{F7170533CE48A1B4}" {
      Name "RightTabs"
      Slot FrameWidgetSlot "{E1866DA54726829D}" {
       Anchor 0 0 0 0

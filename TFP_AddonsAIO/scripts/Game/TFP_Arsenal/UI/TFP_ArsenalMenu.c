@@ -37,17 +37,20 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 	protected static const float PANEL_HEIGHT = 900;
 	protected static const float CLOSE_BUTTON_SIZE = 40;
 	protected static const float MARGIN = 24;
-	protected static const float SLOT_WIDTH = 210;
-	protected static const float ITEM_WIDTH = 460;
-	protected static const float PREVIEW_WIDTH = 380;
-	protected static const float RIGHT_WIDTH = 614;
-	protected static const float HEADER_HEIGHT = 96;
-	protected static const float FOOTER_HEIGHT = 110;
-	protected static const float SEARCH_HEIGHT = 56;
-	protected static const float TABS_HEIGHT = 48;
+	protected static const float SLOT_WIDTH = 176;
+	protected static const float ITEM_WIDTH = 470;
+	protected static const float RIGHT_WIDTH = 470;
+	protected static const float TABS_WIDTH = 150;
+	protected static const float HEADER_HEIGHT = 64;
+	protected static const float FOOTER_HEIGHT = 136;
+	protected static const float SEARCH_HEIGHT = 48;
+	protected static const float SORT_WIDTH = 120;
+	protected static const float STATS_HEIGHT = 150;
+	protected static const float ICON_SIZE = 56;
+	protected static const float SLOT_ICON_SIZE = 52;
 
-	//! More rows make the menu slow (every row is a widget library button)
-	protected static const int MAX_ROWS = 150;
+	//! More rows make the menu slow (every row is a widget library button plus an item preview render)
+	protected static const int MAX_ROWS = 100;
 	protected static const float REFRESH_INTERVAL = 0.5;
 
 	protected static SCR_ArsenalComponent s_PendingArsenal;
@@ -62,6 +65,11 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 	protected string m_sSearch;
 	protected bool m_bCompatibleMagazinesOnly = true;
 	protected bool m_bLoadoutView;
+	protected bool m_bHidden;
+	protected bool m_bLeftDescending;
+	protected bool m_bRightDescending;
+	protected string m_sRightSearch;
+	protected int m_iSelectedItem = -1;	//!< catalog index shown in the info line / stats
 
 	// Widgets
 	protected TextWidget m_wTitle;
@@ -75,7 +83,18 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 	protected Widget m_wToolbar;
 	protected ItemPreviewWidget m_wPlayerRender;
 	protected SCR_EditBoxComponent m_SearchBox;
+	protected SCR_EditBoxComponent m_RightSearchBox;
 	protected SCR_ButtonTextComponent m_MagazineFilterButton;
+	protected SCR_ButtonTextComponent m_LeftSortButton;
+	protected SCR_ButtonTextComponent m_RightSortButton;
+	protected Widget m_wRightSearchHolder;
+	protected Widget m_wSortHolderLeft;
+	protected Widget m_wSortHolderRight;
+	protected Widget m_wStatsPanel;
+	protected ref array<TextWidget> m_aStatLines = {};
+	protected TextWidget m_wWeightText;
+	protected TextWidget m_wItemInfoText;
+	protected SCR_CharacterInventoryStorageComponent m_CharStorage;
 
 	// Preview
 	protected ItemPreviewManagerEntity m_PreviewManager;
@@ -125,7 +144,10 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 		m_Catalog = TFP_ArsenalCatalog.GetInstance();
 		m_Character = SCR_ChimeraCharacter.Cast(SCR_PlayerController.GetLocalControlledEntity());
 		if (m_Character)
+		{
 			m_Manager = SCR_InventoryStorageManagerComponent.Cast(m_Character.FindComponent(SCR_InventoryStorageManagerComponent));
+			m_CharStorage = SCR_CharacterInventoryStorageComponent.Cast(m_Character.FindComponent(SCR_CharacterInventoryStorageComponent));
+		}
 
 		Widget root = GetRootWidget();
 		m_wTitle = TextWidget.Cast(root.FindAnyWidget("Title"));
@@ -146,9 +168,10 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 			return;
 		}
 
-		ArrangeWidgets();
 		CreateCloseButton(root);
 		CreateSearchBox();
+		CreateExtraWidgets();
+		ArrangeWidgets();
 
 		GetGame().GetInputManager().AddActionListener("MenuBack", EActionTrigger.DOWN, OnBack);
 		SCR_PlayerController.TFP_GetOnArsenalFeedback().Insert(OnFeedback);
@@ -162,6 +185,7 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 		BuildToolbar();
 		SelectFirstSlot();
 		SetFeedback("Pick a slot on the left. Uniform, vest and backpack open their content on the right, weapons their attachments.", true);
+		UpdateStatus();
 
 		if (!m_Arsenal.TFP_IsCatalogInSync())
 			SetFeedback("Warning: your mods differ from the server, items may not match", false);
@@ -280,21 +304,34 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 	//------------------------------------------------------------------------------------------------
 	protected void ArrangeWidgets()
 	{
-		float contentHeight = PANEL_HEIGHT - HEADER_HEIGHT - FOOTER_HEIGHT;
-		float itemLeft = MARGIN + SLOT_WIDTH + 16;
-		float previewLeft = itemLeft + ITEM_WIDTH + 16;
-		float rightLeft = previewLeft + PREVIEW_WIDTH + 16;
+		float listTop = HEADER_HEIGHT + SEARCH_HEIGHT + 8;
+		float contentBottom = PANEL_HEIGHT - FOOTER_HEIGHT;
+		float itemLeft = MARGIN + SLOT_WIDTH + 8;
+		float previewLeft = itemLeft + ITEM_WIDTH + 8;
+		float rightLeft = PANEL_WIDTH - MARGIN - TABS_WIDTH - 8 - RIGHT_WIDTH;
+		float previewWidth = rightLeft - 8 - previewLeft;
+		float tabsLeft = PANEL_WIDTH - MARGIN - TABS_WIDTH;
 
-		Place(m_wTitle, MARGIN, 14, 900, 44);
-		Place(m_wInfo, MARGIN, 58, PANEL_WIDTH - 2 * MARGIN - CLOSE_BUTTON_SIZE, 30);
-		Place(GetRootWidget().FindAnyWidget("SlotScroll"), MARGIN, HEADER_HEIGHT, SLOT_WIDTH, contentHeight);
-		Place(m_wSearchHolder, itemLeft, HEADER_HEIGHT, ITEM_WIDTH, SEARCH_HEIGHT);
-		Place(GetRootWidget().FindAnyWidget("ItemScroll"), itemLeft, HEADER_HEIGHT + SEARCH_HEIGHT + 8, ITEM_WIDTH, contentHeight - SEARCH_HEIGHT - 8);
-		Place(m_wPlayerRender, previewLeft, HEADER_HEIGHT, PREVIEW_WIDTH, contentHeight);
-		Place(m_wRightTabs, rightLeft, HEADER_HEIGHT, RIGHT_WIDTH, TABS_HEIGHT);
-		Place(GetRootWidget().FindAnyWidget("RightScroll"), rightLeft, HEADER_HEIGHT + TABS_HEIGHT + 8, RIGHT_WIDTH, contentHeight - TABS_HEIGHT - 8);
-		Place(m_wToolbar, MARGIN, PANEL_HEIGHT - FOOTER_HEIGHT + 12, PANEL_WIDTH - 2 * MARGIN, 48);
-		Place(m_wFeedback, MARGIN, PANEL_HEIGHT - 44, PANEL_WIDTH - 2 * MARGIN, 30);
+		Place(m_wTitle, MARGIN, 10, 300, 44);
+		Place(m_wInfo, 330, 22, 900, 30);
+		Place(GetRootWidget().FindAnyWidget("SlotScroll"), MARGIN, HEADER_HEIGHT, SLOT_WIDTH, contentBottom - HEADER_HEIGHT);
+
+		Place(m_wSearchHolder, itemLeft, HEADER_HEIGHT, ITEM_WIDTH - SORT_WIDTH - 8, SEARCH_HEIGHT);
+		Place(m_wSortHolderLeft, itemLeft + ITEM_WIDTH - SORT_WIDTH, HEADER_HEIGHT, SORT_WIDTH, SEARCH_HEIGHT);
+		Place(GetRootWidget().FindAnyWidget("ItemScroll"), itemLeft, listTop, ITEM_WIDTH, contentBottom - listTop);
+
+		Place(m_wStatsPanel, previewLeft, HEADER_HEIGHT, previewWidth, STATS_HEIGHT);
+		Place(m_wPlayerRender, previewLeft, HEADER_HEIGHT + STATS_HEIGHT + 8, previewWidth, contentBottom - HEADER_HEIGHT - STATS_HEIGHT - 8);
+
+		Place(m_wRightSearchHolder, rightLeft, HEADER_HEIGHT, RIGHT_WIDTH - SORT_WIDTH - 8, SEARCH_HEIGHT);
+		Place(m_wSortHolderRight, rightLeft + RIGHT_WIDTH - SORT_WIDTH, HEADER_HEIGHT, SORT_WIDTH, SEARCH_HEIGHT);
+		Place(GetRootWidget().FindAnyWidget("RightScroll"), rightLeft, listTop, RIGHT_WIDTH, contentBottom - listTop);
+		Place(m_wRightTabs, tabsLeft, HEADER_HEIGHT, TABS_WIDTH, contentBottom - HEADER_HEIGHT);
+
+		Place(m_wWeightText, MARGIN, contentBottom + 6, 520, 30);
+		Place(m_wItemInfoText, PANEL_WIDTH - MARGIN - 800, contentBottom + 6, 800, 30);
+		Place(m_wToolbar, MARGIN, contentBottom + 42, PANEL_WIDTH - 2 * MARGIN, 48);
+		Place(m_wFeedback, MARGIN, PANEL_HEIGHT - 40, PANEL_WIDTH - 2 * MARGIN, 30);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -313,23 +350,165 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 	//------------------------------------------------------------------------------------------------
 	protected void CreateSearchBox()
 	{
-		if (!m_wSearchHolder)
-			return;
-
-		Widget w = GetGame().GetWorkspace().CreateWidgets(EDIT_BOX_LAYOUT, m_wSearchHolder);
-		if (!w)
-			return;
-
-		FrameSlot.SetAnchorMin(w, 0, 0);
-		FrameSlot.SetAnchorMax(w, 1, 1);
-		FrameSlot.SetOffsets(w, 0, 0, 0, 0);
-
-		m_SearchBox = SCR_EditBoxComponent.Cast(w.FindHandler(SCR_EditBoxComponent));
+		m_SearchBox = CreateEditBox(m_wSearchHolder);
 		if (!m_SearchBox)
 			return;
 
 		m_SearchBox.SetLabel("Search");
 		m_SearchBox.m_OnChanged.Insert(OnSearchChanged);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected SCR_EditBoxComponent CreateEditBox(Widget holder)
+	{
+		if (!holder)
+			return null;
+
+		Widget w = GetGame().GetWorkspace().CreateWidgets(EDIT_BOX_LAYOUT, holder);
+		if (!w)
+			return null;
+
+		FrameSlot.SetAnchorMin(w, 0, 0);
+		FrameSlot.SetAnchorMax(w, 1, 1);
+		FrameSlot.SetOffsets(w, 0, 0, 0, 0);
+
+		return SCR_EditBoxComponent.Cast(w.FindHandler(SCR_EditBoxComponent));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Widgets that only exist in script: right search + sort buttons, stats panel, weight and info line
+	protected void CreateExtraWidgets()
+	{
+		Widget panel = GetRootWidget().FindAnyWidget("Panel");
+		if (!panel)
+			return;
+
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		Color white = Color.FromInt(Color.WHITE);
+
+		m_wRightSearchHolder = workspace.CreateWidget(WidgetType.FrameWidgetTypeID, WidgetFlags.VISIBLE, white, 0, panel);
+		m_wSortHolderLeft = workspace.CreateWidget(WidgetType.FrameWidgetTypeID, WidgetFlags.VISIBLE, white, 0, panel);
+		m_wSortHolderRight = workspace.CreateWidget(WidgetType.FrameWidgetTypeID, WidgetFlags.VISIBLE, white, 0, panel);
+
+		m_RightSearchBox = CreateEditBox(m_wRightSearchHolder);
+		if (m_RightSearchBox)
+		{
+			m_RightSearchBox.SetLabel("Search");
+			m_RightSearchBox.m_OnChanged.Insert(OnRightSearchChanged);
+		}
+
+		m_LeftSortButton = CreateSortButton(m_wSortHolderLeft);
+		if (m_LeftSortButton)
+			m_LeftSortButton.m_OnClicked.Insert(OnLeftSortClicked);
+
+		m_RightSortButton = CreateSortButton(m_wSortHolderRight);
+		if (m_RightSortButton)
+			m_RightSortButton.m_OnClicked.Insert(OnRightSortClicked);
+
+		UpdateSortButtons();
+
+		// Stats panel above the character
+		m_wStatsPanel = workspace.CreateWidget(WidgetType.FrameWidgetTypeID, WidgetFlags.VISIBLE, white, 0, panel);
+		Widget statsBackground = workspace.CreateWidget(WidgetType.ImageWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.BLEND | WidgetFlags.STRETCH | WidgetFlags.IGNORE_CURSOR, Color.FromRGBA(0, 0, 0, 110), 0, m_wStatsPanel);
+		if (statsBackground)
+		{
+			FrameSlot.SetAnchorMin(statsBackground, 0, 0);
+			FrameSlot.SetAnchorMax(statsBackground, 1, 1);
+			FrameSlot.SetOffsets(statsBackground, 0, 0, 0, 0);
+		}
+
+		for (int i = 0; i < 6; i++)
+		{
+			TextWidget line = TextWidget.Cast(workspace.CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, Color.FromRGBA(225, 225, 225, 255), 1, m_wStatsPanel));
+			if (!line)
+				continue;
+
+			line.SetFont(LABEL_FONT);
+			line.SetExactFontSize(19);
+			Place(line, 12, 6 + i * 23, 360, 24);
+			m_aStatLines.Insert(line);
+		}
+
+		m_wWeightText = CreateStatusText(panel);
+		m_wItemInfoText = CreateStatusText(panel);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected TextWidget CreateStatusText(Widget parent)
+	{
+		TextWidget text = TextWidget.Cast(GetGame().GetWorkspace().CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, Color.FromRGBA(225, 225, 225, 255), 1, parent));
+		if (!text)
+			return null;
+
+		text.SetFont(LABEL_FONT);
+		text.SetExactFontSize(22);
+		return text;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected SCR_ButtonTextComponent CreateSortButton(Widget holder)
+	{
+		if (!holder)
+			return null;
+
+		Widget w = GetGame().GetWorkspace().CreateWidgets(BUTTON_LAYOUT, holder);
+		if (!w)
+			return null;
+
+		FrameSlot.SetAnchorMin(w, 0, 0);
+		FrameSlot.SetAnchorMax(w, 1, 1);
+		FrameSlot.SetOffsets(w, 0, 0, 0, 0);
+		return SCR_ButtonTextComponent.Cast(w.FindHandler(SCR_ButtonTextComponent));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void UpdateSortButtons()
+	{
+		if (m_LeftSortButton)
+			m_LeftSortButton.SetText(GetSortLabel(m_bLeftDescending));
+
+		if (m_RightSortButton)
+			m_RightSortButton.SetText(GetSortLabel(m_bRightDescending));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string GetSortLabel(bool descending)
+	{
+		if (descending)
+			return "Sort: Z-A";
+
+		return "Sort: A-Z";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnLeftSortClicked(SCR_ButtonBaseComponent button)
+	{
+		m_bLeftDescending = !m_bLeftDescending;
+		UpdateSortButtons();
+		if (!m_bLoadoutView)
+			RefreshItems();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnRightSortClicked(SCR_ButtonBaseComponent button)
+	{
+		m_bRightDescending = !m_bRightDescending;
+		UpdateSortButtons();
+		if (!m_bLoadoutView)
+			RefreshRight();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnRightSearchChanged(SCR_EditBoxComponent comp, string value)
+	{
+		value.ToLower();
+		value.TrimInPlace();
+		if (value == m_sRightSearch)
+			return;
+
+		m_sRightSearch = value;
+		if (!m_bLoadoutView)
+			RefreshRight();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -508,7 +687,7 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 			case TFP_EArsenalCategory.EXPLOSIVE: return "Explosives";
 			case TFP_EArsenalCategory.MEDICAL: return "Medical";
 			case TFP_EArsenalCategory.EQUIPMENT: return "Equipment";
-			case TFP_EArsenalCategory.ATTACHMENT: return "Attach.";
+			case TFP_EArsenalCategory.ATTACHMENT: return "Attachments";
 		}
 
 		return "Other";
@@ -553,6 +732,7 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 	{
 		RefreshInfo();
 		RefreshSlots();
+		UpdateStatus();
 
 		if (m_bLoadoutView)
 		{
@@ -598,13 +778,72 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 			if (slot == m_eSlot && !m_bLoadoutView)
 				label = "> " + label;
 
-			SCR_ButtonBaseComponent button = CreateButton(m_wSlotList, label);
+			// [icon of the worn item] [slot button]
+			Widget row = CreateRow(m_wSlotList);
+			if (!row)
+				continue;
+
+			CreateIcon(row, TFP_ArsenalGear.GetPrefab(GetEquippedEntity(slot)), SLOT_ICON_SIZE);
+
+			SCR_ButtonBaseComponent button = CreateButton(row, label);
 			if (!button)
 				continue;
 
+			LayoutSlot.SetSizeMode(button.GetRootWidget(), LayoutSizeMode.Fill);
 			button.m_OnClicked.Insert(OnSlotClicked);
 			m_mSlotButtons.Insert(button, slot);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Item preview render (vanilla inventory icon) inside a fixed size box. Empty prefab = empty box.
+	protected void CreateIcon(Widget parent, ResourceName prefab, float size)
+	{
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		SizeLayoutWidget holder = SizeLayoutWidget.Cast(workspace.CreateWidget(WidgetType.SizeLayoutWidgetTypeID, WidgetFlags.VISIBLE, Color.FromInt(Color.WHITE), 0, parent));
+		if (!holder)
+			return;
+
+		holder.EnableWidthOverride(true);
+		holder.SetWidthOverride(size);
+		holder.EnableHeightOverride(true);
+		holder.SetHeightOverride(size);
+		LayoutSlot.SetPadding(holder, 0, 2, 4, 2);
+
+		if (prefab.IsEmpty() || !m_PreviewManager)
+			return;
+
+		ItemPreviewWidget image = ItemPreviewWidget.Cast(workspace.CreateWidget(WidgetType.ItemPreviewWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, Color.FromInt(Color.WHITE), 0, holder));
+		if (!image)
+			return;
+
+		image.SetResolutionScale(1, 1);
+		m_PreviewManager.SetPreviewItemFromPrefab(image, prefab);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Item that is worn / carried in the slot (null if none)
+	protected IEntity GetEquippedEntity(TFP_EArsenalCategory slot)
+	{
+		if (!m_Character)
+			return null;
+
+		int container = GetContainerOfSlot(slot);
+		if (container >= 0)
+			return TFP_ArsenalGear.GetContainerEntity(m_Character, container);
+
+		if (TFP_ArsenalCategoryHelper.IsWeaponCategory(slot))
+			return TFP_ArsenalGear.GetWeaponOfCategory(m_Character, slot);
+
+		switch (slot)
+		{
+			case TFP_EArsenalCategory.HEADGEAR: return TFP_ArsenalGear.GetCloth(m_Character, LoadoutHeadCoverArea);
+			case TFP_EArsenalCategory.PANTS: return TFP_ArsenalGear.GetCloth(m_Character, LoadoutPantsArea);
+			case TFP_EArsenalCategory.BOOTS: return TFP_ArsenalGear.GetCloth(m_Character, LoadoutBootsArea);
+			case TFP_EArsenalCategory.GLOVES: return TFP_ArsenalGear.GetCloth(m_Character, LoadoutHandwearSlotArea);
+		}
+
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -615,8 +854,15 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 			return;
 
 		m_eSlot = slot;
+		m_iSelectedItem = -1;
 		if (m_bLoadoutView)
 			SetLoadoutView(false);
+
+		if (m_RightSearchBox && !m_sRightSearch.IsEmpty())
+		{
+			m_sRightSearch = string.Empty;
+			m_RightSearchBox.SetValue(string.Empty);
+		}
 
 		// Selecting a slot clears the search
 		if (m_SearchBox && !m_sSearch.IsEmpty())
@@ -630,7 +876,7 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Middle column: items for the selected slot. One click equips.
+	//! Left list: items for the selected slot (icon, name, faction). One click equips.
 	protected void RefreshItems()
 	{
 		ClearChildren(m_wItemList);
@@ -642,8 +888,7 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 
 		CreateLabel(m_wItemList, header);
 
-		int shown;
-		int hidden;
+		array<int> indices = {};
 		for (int i = 0, total = m_Catalog.Count(); i < total; i++)
 		{
 			TFP_ArsenalCatalogEntry entry = m_Catalog.Get(i);
@@ -655,49 +900,131 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 				if (entry.m_eCategory != m_eSlot)
 					continue;
 			}
-			else if (!MatchesSearch(entry))
+			else if (!MatchesSearch(entry, m_sSearch))
 			{
 				continue;
 			}
 
+			indices.Insert(i);
+		}
+
+		SortIndices(indices, m_bLeftDescending);
+
+		int shown;
+		foreach (int index : indices)
+		{
 			if (shown >= MAX_ROWS)
-			{
-				hidden++;
+				break;
+
+			TFP_ArsenalCatalogEntry entry = m_Catalog.Get(index);
+			bool equipped = m_mEquipped.Contains(entry.m_sPrefab);
+
+			Widget row = CreateRow(m_wItemList);
+			if (!row)
 				continue;
-			}
+
+			CreateIcon(row, entry.m_sPrefab, ICON_SIZE);
 
 			string name = entry.GetDisplayName();
 			if (!m_sSearch.IsEmpty())
 				name += "   [" + TFP_ArsenalCategoryHelper.GetLabel(entry.m_eCategory) + "]";
 
-			if (m_mEquipped.Contains(entry.m_sPrefab))
-				name = "> " + name + "   (equipped)";
+			if (equipped)
+				name = "> " + name;
 
-			SCR_ButtonBaseComponent button = CreateButton(m_wItemList, name);
+			SCR_ButtonBaseComponent button = CreateButton(row, name);
 			if (button)
 			{
+				LayoutSlot.SetSizeMode(button.GetRootWidget(), LayoutSizeMode.Fill);
 				button.m_OnClicked.Insert(OnItemClicked);
-				m_mItemButtons.Insert(button, i);
+				m_mItemButtons.Insert(button, index);
 			}
 
+			CreateTag(row, GetFactionTag(entry));
 			shown++;
 		}
 
 		if (shown == 0)
 			CreateLabel(m_wItemList, "No items");
 
-		if (hidden > 0)
-			CreateLabel(m_wItemList, string.Format("... %1 more, use the search to narrow down", hidden));
+		if (indices.Count() > shown)
+			CreateLabel(m_wItemList, string.Format("... %1 more, use the search to narrow down", indices.Count() - shown));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool MatchesSearch(TFP_ArsenalCatalogEntry entry)
+	//! Short origin of the item, shown at the right end of a row (stands in for the ACE mod icon)
+	protected static string GetFactionTag(TFP_ArsenalCatalogEntry entry)
+	{
+		if (entry.m_aFactionKeys.IsEmpty())
+			return "COMMON";
+
+		string tag = entry.m_aFactionKeys[0];
+		if (entry.m_aFactionKeys.Count() > 1)
+			tag += "+";
+
+		return tag;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CreateTag(Widget row, string text)
+	{
+		TextWidget tag = TextWidget.Cast(GetGame().GetWorkspace().CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, Color.FromRGBA(150, 170, 190, 255), 0, row));
+		if (!tag)
+			return;
+
+		tag.SetFont(LABEL_FONT);
+		tag.SetExactFontSize(15);
+		tag.SetText(text);
+		LayoutSlot.SetPadding(tag, 4, 16, 4, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Sort catalog indices by display name (insertion sort, lists have a few hundred entries at most)
+	protected void SortIndices(notnull array<int> indices, bool descending)
+	{
+		array<string> names = {};
+		foreach (int index : indices)
+		{
+			string name = m_Catalog.Get(index).GetDisplayName();
+			name.ToLower();
+			names.Insert(name);
+		}
+
+		for (int i = 1; i < indices.Count(); i++)
+		{
+			int keyIndex = indices[i];
+			string keyName = names[i];
+			int j = i - 1;
+			while (j >= 0 && IsBefore(keyName, names[j], descending))
+			{
+				indices[j + 1] = indices[j];
+				names[j + 1] = names[j];
+				j--;
+			}
+
+			indices[j + 1] = keyIndex;
+			names[j + 1] = keyName;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsBefore(string a, string b, bool descending)
+	{
+		int compare = a.Compare(b);
+		if (descending)
+			return compare > 0;
+
+		return compare < 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool MatchesSearch(TFP_ArsenalCatalogEntry entry, string search)
 	{
 		string name = entry.GetDisplayName();
 		name.ToLower();
 		string prefab = entry.m_sPrefab;
 		prefab.ToLower();
-		return name.Contains(m_sSearch) || prefab.Contains(m_sSearch);
+		return name.Contains(search) || prefab.Contains(search);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -706,6 +1033,9 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 		int index;
 		if (!m_mItemButtons.Find(button, index))
 			return;
+
+		m_iSelectedItem = index;
+		UpdateStatus();
 
 		SCR_PlayerController playerController = SCR_PlayerController.TFP_GetLocal();
 		if (playerController)
@@ -769,8 +1099,7 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 
 		CreateLabel(m_wRightList, slotName + ": " + GetTabLabel(m_eRightTab));
 
-		int shown;
-		int hidden;
+		array<int> indices = {};
 		for (int i = 0, total = m_Catalog.Count(); i < total; i++)
 		{
 			TFP_ArsenalCatalogEntry entry = m_Catalog.Get(i);
@@ -780,52 +1109,75 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 			if (m_eRightTab == TFP_EArsenalCategory.AMMO && m_bCompatibleMagazinesOnly && !m_aCarriedWells.IsEmpty() && !TFP_ArsenalCompatibility.IsMagazineCompatible(entry.m_sPrefab, m_aCarriedWells))
 				continue;
 
-			if (shown >= MAX_ROWS)
-			{
-				hidden++;
+			if (!m_sRightSearch.IsEmpty() && !MatchesSearch(entry, m_sRightSearch))
 				continue;
-			}
 
-			CreateContentRow(entry, i);
+			indices.Insert(i);
+		}
+
+		SortIndices(indices, m_bRightDescending);
+
+		int shown;
+		foreach (int index : indices)
+		{
+			if (shown >= MAX_ROWS)
+				break;
+
+			CreateContentRow(m_Catalog.Get(index), index);
 			shown++;
 		}
 
 		if (shown == 0)
 			CreateLabel(m_wRightList, "No items");
 
-		if (hidden > 0)
-			CreateLabel(m_wRightList, string.Format("... %1 more", hidden));
+		if (indices.Count() > shown)
+			CreateLabel(m_wRightList, string.Format("... %1 more, use the search to narrow down", indices.Count() - shown));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! [item name  xN] [-]
+	//! [icon] [item name] [count] [+] [-]  (like the ACE list, count 0 is dimmed)
 	protected void CreateContentRow(TFP_ArsenalCatalogEntry entry, int index)
 	{
 		int count = m_mContainerCounts.Get(entry.m_sPrefab);
-		string label = entry.GetDisplayName();
-		if (count > 0)
-			label += string.Format("   x%1", count);
 
 		Widget row = CreateRow(m_wRightList);
 		if (!row)
 			return;
 
-		SCR_ButtonBaseComponent button = CreateButton(row, label);
-		if (button)
+		CreateIcon(row, entry.m_sPrefab, ICON_SIZE);
+
+		SCR_ButtonBaseComponent nameButton = CreateButton(row, entry.GetDisplayName());
+		if (nameButton)
 		{
-			LayoutSlot.SetSizeMode(button.GetRootWidget(), LayoutSizeMode.Fill);
-			button.m_OnClicked.Insert(OnAddClicked);
-			m_mAddButtons.Insert(button, index);
+			LayoutSlot.SetSizeMode(nameButton.GetRootWidget(), LayoutSizeMode.Fill);
+			nameButton.m_OnClicked.Insert(OnAddClicked);
+			m_mAddButtons.Insert(nameButton, index);
 		}
 
-		if (count > 0)
+		TextWidget countText = TextWidget.Cast(GetGame().GetWorkspace().CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, Color.FromRGBA(225, 225, 225, 255), 0, row));
+		if (countText)
 		{
-			SCR_ButtonBaseComponent removeButton = CreateButton(row, "  -  ");
-			if (removeButton)
-			{
-				removeButton.m_OnClicked.Insert(OnRemoveClicked);
-				m_mRemoveButtons.Insert(removeButton, index);
-			}
+			countText.SetFont(LABEL_FONT);
+			countText.SetExactFontSize(22);
+			countText.SetText(count.ToString());
+			if (count == 0)
+				countText.SetColor(Color.FromRGBA(120, 120, 120, 255));
+
+			LayoutSlot.SetPadding(countText, 8, 14, 8, 0);
+		}
+
+		SCR_ButtonBaseComponent addButton = CreateButton(row, " + ");
+		if (addButton)
+		{
+			addButton.m_OnClicked.Insert(OnAddClicked);
+			m_mAddButtons.Insert(addButton, index);
+		}
+
+		SCR_ButtonBaseComponent removeButton = CreateButton(row, " - ");
+		if (removeButton)
+		{
+			removeButton.m_OnClicked.Insert(OnRemoveClicked);
+			m_mRemoveButtons.Insert(removeButton, index);
 		}
 	}
 
@@ -1010,23 +1362,23 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 	{
 		ClearChildren(m_wToolbar);
 
-		SCR_ButtonTextComponent button = CreateTextButton(m_wToolbar, "Gear");
+		SCR_ButtonTextComponent button = CreateTextButton(m_wToolbar, "HIDE");
 		if (button)
-			button.m_OnClicked.Insert(OnGearViewClicked);
+			button.m_OnClicked.Insert(OnHideClicked);
 
-		button = CreateTextButton(m_wToolbar, "Loadouts");
+		button = CreateTextButton(m_wToolbar, "LOADOUTS");
 		if (button)
-			button.m_OnClicked.Insert(OnLoadoutViewClicked);
+			button.m_OnClicked.Insert(OnLoadoutsToggleClicked);
 
-		button = CreateTextButton(m_wToolbar, "Save loadout");
+		button = CreateTextButton(m_wToolbar, "SAVE");
 		if (button)
 			button.m_OnClicked.Insert(OnSaveLoadoutClicked);
 
-		button = CreateTextButton(m_wToolbar, "Export");
+		button = CreateTextButton(m_wToolbar, "EXPORT");
 		if (button)
 			button.m_OnClicked.Insert(OnExportClicked);
 
-		button = CreateTextButton(m_wToolbar, "Import");
+		button = CreateTextButton(m_wToolbar, "IMPORT");
 		if (button)
 			button.m_OnClicked.Insert(OnImportClicked);
 
@@ -1034,7 +1386,50 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 		if (m_MagazineFilterButton)
 			m_MagazineFilterButton.m_OnClicked.Insert(OnMagazineFilterClicked);
 
+		button = CreateTextButton(m_wToolbar, "TRY");
+		if (button)
+			button.m_OnClicked.Insert(OnTryClicked);
+
 		UpdateMagazineFilterButton();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Hides every panel so only the character is visible; press again to bring them back
+	protected void OnHideClicked(SCR_ButtonBaseComponent button)
+	{
+		m_bHidden = !m_bHidden;
+
+		array<Widget> panels = {
+			GetRootWidget().FindAnyWidget("SlotScroll"),
+			m_wSearchHolder,
+			m_wSortHolderLeft,
+			GetRootWidget().FindAnyWidget("ItemScroll"),
+			m_wStatsPanel,
+			m_wRightSearchHolder,
+			m_wSortHolderRight,
+			GetRootWidget().FindAnyWidget("RightScroll"),
+			m_wRightTabs
+		};
+
+		foreach (Widget panel : panels)
+		{
+			if (panel)
+				panel.SetVisible(!m_bHidden);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnLoadoutsToggleClicked(SCR_ButtonBaseComponent button)
+	{
+		SetLoadoutView(!m_bLoadoutView);
+		RefreshAll();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Closes the arsenal so the gear can be tried out right away (ACE: TRY)
+	protected void OnTryClicked(SCR_ButtonBaseComponent button)
+	{
+		Close();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1053,23 +1448,102 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 			return;
 
 		if (m_bCompatibleMagazinesOnly)
-			m_MagazineFilterButton.SetText("Ammo: only for my weapons");
+			m_MagazineFilterButton.SetText("ITEMS: MY WEAPONS");
 		else
-			m_MagazineFilterButton.SetText("Ammo: all");
+			m_MagazineFilterButton.SetText("ITEMS: ALL");
+	}
+
+	//===================================== STATUS =====================================
+
+	//------------------------------------------------------------------------------------------------
+	protected static string FormatNumber(float value, int decimals)
+	{
+		float factor = Math.Pow(10, decimals);
+		return string.Format("%1", Math.Round(value * factor) / factor);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void OnGearViewClicked(SCR_ButtonBaseComponent button)
+	//! Stats panel, total weight and info line. Only values the vanilla API exposes are shown.
+	protected void UpdateStatus()
 	{
-		SetLoadoutView(false);
-		RefreshAll();
-	}
+		if (!m_Character || !m_Catalog)
+			return;
 
-	//------------------------------------------------------------------------------------------------
-	protected void OnLoadoutViewClicked(SCR_ButtonBaseComponent button)
-	{
-		SetLoadoutView(true);
-		RefreshAll();
+		// Total weight of everything the character carries
+		if (m_wWeightText && m_Manager)
+		{
+			float kg = m_Manager.GetTotalWeightOfAllStorages();
+			m_wWeightText.SetText("Weight: " + FormatNumber(kg, 2) + " kg (" + FormatNumber(kg * 2.20462, 2) + " lb)");
+		}
+
+		// Item of the selected slot: the worn one, or the picked one if it is not worn yet
+		IEntity equipped = GetEquippedEntity(m_eSlot);
+		ResourceName prefab = TFP_ArsenalGear.GetPrefab(equipped);
+		int index = -1;
+		if (m_iSelectedItem >= 0 && m_Catalog.Get(m_iSelectedItem) && m_Catalog.Get(m_iSelectedItem).m_eCategory == m_eSlot)
+			index = m_iSelectedItem;
+		else if (!prefab.IsEmpty())
+			index = m_Catalog.FindIndex(prefab);
+
+		string name = "<Empty>";
+		if (index >= 0)
+			name = m_Catalog.Get(index).GetDisplayName();
+		else if (!prefab.IsEmpty())
+			name = prefab;
+
+		array<string> lines = {};
+		lines.Insert(TFP_ArsenalCategoryHelper.GetLabel(m_eSlot) + ": " + name);
+
+		if (equipped)
+		{
+			if (TFP_ArsenalCategoryHelper.IsWeaponCategory(m_eSlot))
+			{
+				BaseWeaponComponent weapon = BaseWeaponComponent.Cast(equipped.FindComponent(BaseWeaponComponent));
+				BaseMuzzleComponent muzzle;
+				if (weapon)
+					muzzle = weapon.GetCurrentMuzzle();
+
+				BaseFireMode fireMode;
+				if (muzzle)
+					fireMode = muzzle.GetCurrentFireMode();
+
+				if (fireMode && fireMode.GetShotSpan() > 0)
+					lines.Insert("Rate of fire: " + FormatNumber(60 / fireMode.GetShotSpan(), 0) + " rpm");
+
+				if (weapon)
+					lines.Insert("Fire mode: " + weapon.GetCurrentFireModeName());
+			}
+
+			int container = GetContainerOfSlot(m_eSlot);
+			if (container >= 0)
+			{
+				BaseInventoryStorageComponent storage = BaseInventoryStorageComponent.Cast(equipped.FindComponent(BaseInventoryStorageComponent));
+				if (storage && storage.GetMaxVolumeCapacity() > 0)
+					lines.Insert("Load: " + FormatNumber(100 * storage.GetOccupiedSpace() / storage.GetMaxVolumeCapacity(), 0) + " %");
+			}
+		}
+
+		if (!prefab.IsEmpty() && m_CharStorage)
+			lines.Insert("Weight: " + FormatNumber(m_CharStorage.GetWeightFromResource(prefab), 2) + " kg");
+
+		if (equipped && !TFP_ArsenalCategoryHelper.IsWeaponCategory(m_eSlot))
+			lines.Insert("(armor values are not exposed by the game scripts)");
+
+		for (int i = 0; i < m_aStatLines.Count(); i++)
+		{
+			if (i < lines.Count())
+				m_aStatLines[i].SetText(lines[i]);
+			else
+				m_aStatLines[i].SetText("");
+		}
+
+		if (m_wItemInfoText)
+		{
+			if (index >= 0)
+				m_wItemInfoText.SetText(name + " - " + GetFactionTag(m_Catalog.Get(index)));
+			else
+				m_wItemInfoText.SetText("");
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1150,7 +1624,7 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 		ClearChildren(m_wRightList);
 		m_mSharedButtons.Clear();
 
-		SCR_ButtonBaseComponent refresh = CreateButton(m_wRightTabs, "Refresh shared loadouts");
+		SCR_ButtonBaseComponent refresh = CreateButton(m_wRightTabs, "Refresh");
 		if (refresh)
 			refresh.m_OnClicked.Insert(OnRefreshSharedClicked);
 
