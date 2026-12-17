@@ -29,7 +29,7 @@ class TFP_ArsenalEditContextAction : SCR_BaseContextAction
 	{
 		SCR_ArsenalComponent arsenal = GetArsenal(hoveredEntity);
 		if (arsenal)
-			TFP_ArsenalMenu.OpenForEditor(arsenal);
+			TFP_ArsenalEditorMenu.OpenForEditor(arsenal);
 	}
 
 	//------------------------------------------------------------------------------------------------

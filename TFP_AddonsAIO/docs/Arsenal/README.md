@@ -18,13 +18,24 @@ ACE3 style arsenal for Arma Reforger that the Game Master can set up in seconds.
    - *Clear all* – start from scratch
 5. Press **SAVE**. Changes are synced to all players (also to players who join later).
 
-**Players**
+**Players** (menu layout like the ACE3 arsenal)
 - *Open Arsenal* on a TFP arsenal box opens the arsenal menu instead of the vanilla inventory.
-- Left: categories. Middle: items. Right: 3D preview of your character (drag to rotate, wheel to zoom).
-- Weapons and clothing: **click = equip**. The old item is replaced. When you swap uniform, vest or backpack,
-  its content is moved into your inventory (items that do not fit are removed, the feedback line tells you how many).
-- Magazines, grenades, medical, equipment, attachments: **click = add one**, **"-" = remove one**.
-- *Magazines: only for my weapons* filters magazines to the weapons you currently carry.
+- **Left:** slots (primary, handgun, launcher, headgear, uniform, vest, backpack, pants, boots, gloves).
+  **Next column:** the items for that slot, **click = equip** (replaces the worn item; the content of the old
+  uniform/vest/backpack is moved over). **Center:** 3D preview of your character (drag to rotate, wheel to zoom).
+- **Right panel depends on the slot:**
+  - *Uniform / vest / backpack:* everything that goes inside, sorted by tabs (ammo, grenades, explosives, medical,
+    equipment, attachments, other). **Click = +1** into exactly that container, **"-" = -1**.
+    *Ammo: only for my weapons* filters magazines to the weapons you carry.
+  - *Primary / handgun / launcher:* every attachment slot of the carried weapon (optic, muzzle, ...) with the
+    attachments that fit, click to attach/replace, "remove" to take it off.
+- **Loadouts** (bottom bar): *Save loadout* stores your current gear (clothing, weapons + attachments, content of
+  uniform/vest/backpack) in `$profile:TFP_Arsenal/loadouts.txt`. In the *Loadouts* view you can load a loadout
+  (click), *share* it with everybody on the server, and load/keep/remove loadouts others shared.
+  *Export* / *Import* copy a loadout as text to/from the clipboard.
+  Shared loadouts live in server memory (gone after a server restart). Only the author or a Game Master can remove one.
+- Loading a loadout is checked against the arsenal's whitelist: items that are not available in this arsenal,
+  or that do not fit, are skipped and counted in the feedback line.
 
 ## How it works
 
@@ -38,15 +49,18 @@ ACE3 style arsenal for Arma Reforger that the Game Master can set up in seconds.
 | `Server/TFP_ArsenalServer.c` | Server checks (Game Master rights, distance, whitelist) and the inventory operations |
 | `UserActions/SCR_OpenStorageAction.c` | `modded class`: "Open Arsenal" opens the TFP menu on TFP arsenals |
 | `Editor/TFP_ArsenalEditContextAction.c` | Game Master context action, registered in `Configs/Editor/ActionLists/Context/TempEdit.conf` |
-| `UI/TFP_ArsenalMenu.c` | The menu (player and editor mode), layout `UI/layouts/TFP_Arsenal/TFP_ArsenalMenu.layout` |
+| `UI/TFP_ArsenalMenu.c` | Player menu (slots, container/attachment panel, loadouts), layout `UI/layouts/TFP_Arsenal/TFP_ArsenalMenu.layout` |
+| `UI/TFP_ArsenalEditorMenu.c` | Game Master whitelist editor, layout `UI/layouts/TFP_Arsenal/TFP_ArsenalEditorMenu.layout` |
+| `Data/TFP_ArsenalGear.c` | Looks at worn clothing, container content, weapons and attachment slots (client and server) |
+| `Data/TFP_ArsenalLoadout.c` | Loadout format (text lines), capture, local file store, server-side shared list |
+| `Server/TFP_ArsenalLoadoutApplier.c` | Applies a loadout step by step on the server (equip, attachments, container content) |
 
 - No prefab overrides. Config overrides only add entries (`chimeraMenus.conf`, `TempEdit.conf`), same approach as ACE.
 - Items come from the vanilla entity catalogs, so modded items show up if the mod registers them in a faction or general item catalog (the same requirement as for the vanilla arsenal).
 - All item and config requests are validated on the server.
 
-## Planned (phase 2)
+## Planned
 
-- Named loadouts: save / load / share
-- Attach scopes and attachments directly to the weapon, magazine list next to the selected weapon
-- Export / import of whitelists (clipboard), presets saved with the scenario
-- Item preview pictures in the list, string table localization
+- Loaded magazine / firemode in the weapon as part of a loadout, loadouts for other clothing contents (pouches)
+- Export / import of whitelists (clipboard), whitelist saved with the scenario, persistent shared loadouts
+- Item preview pictures in the list, icons instead of text buttons, string table localization
