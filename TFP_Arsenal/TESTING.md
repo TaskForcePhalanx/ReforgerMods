@@ -1,0 +1,53 @@
+# Testing TFP_Arsenal in Enfusion Workbench
+
+Everything here is **untested** – written against the vanilla script sources, not compiled yet.
+
+## 1. Open and compile
+
+1. Arma Reforger Tools → *Add Existing* → `C:\repos\ReforgerMods\TFP_Arsenal\addon.gproj`
+   (if rejected: create a new project `TFP_Arsenal` and copy `Configs`, `UI`, `scripts` into it, then restart Workbench).
+2. Script Editor → compile (`F7`). Send the errors from the Log Console (file + line).
+3. Open `UI/layouts/TFP_Arsenal/TFP_ArsenalMenu.layout` in the Layout Editor. The widgets are placed from script,
+   so in the editor they are small boxes in the top left of a dark panel – that is expected.
+
+## 2. Game Master side (single player)
+
+World Editor → a Game Master world (e.g. `GM_Arland`) → **Play** → open Game Master.
+
+- [ ] Place a vanilla arsenal box. Right click it: the context menu has **TFP Arsenal**.
+- [ ] Clicking it opens the editor: categories left with counts `(allowed/total)`, items in the middle.
+- [ ] Log contains `[TFP_Arsenal] Catalog built: N items` – please send N.
+- [ ] Do the item names look right? (Some may show as prefab file names – tell me which.)
+- [ ] Are items in the right categories? Anything in *Other* that should be somewhere else?
+- [ ] Clicking an item toggles `[X]` / `[ ]`. Search filters across all categories.
+- [ ] *Faction: …* cycles factions, *Add faction items* ticks that faction's items.
+- [ ] *Mode* cycles Vanilla → Full → Whitelist. **SAVE** shows "Arsenal saved".
+
+## 3. Player side
+
+Leave Game Master, walk to the box.
+
+- [ ] The box action is now called **Open Arsenal** and opens the TFP menu (in Vanilla mode: the normal inventory).
+- [ ] Only allowed items are listed. Character preview on the right, rotates with mouse drag.
+- [ ] Click a rifle: it replaces your rifle, the old one is gone (not on the ground).
+- [ ] Click a launcher: it goes into the launcher slot and does **not** replace the rifle.
+- [ ] Click a pistol, helmet, uniform, pants, vest, backpack, boots, gloves – each replaces the old item.
+- [ ] Swap a vest/backpack with items in it: the items end up in the inventory.
+- [ ] Magazines: only compatible ones are listed; toggle the filter in the toolbar. `+` (click) adds, `-` removes.
+- [ ] Walking away (> 10 m) closes the menu with a hint. `ESC` and the red X close it.
+
+If the box still opens the vanilla inventory in TFP mode, the box uses a different action than
+`SCR_OpenStorageAction` – please tell me the action class on the box prefab (ActionsManagerComponent).
+
+## 4. Multiplayer (Peer Tool or dedicated server)
+
+- [ ] Game Master saves a whitelist → a client sees the same items.
+- [ ] A client who joins **after** the save also sees the whitelist (RplSave/RplLoad).
+- [ ] Client equips / adds / removes items, other players see the new gear.
+- [ ] A normal player (no Game Master) cannot change the config (server answers "Only a Game Master can configure the arsenal").
+
+## Known limitations
+
+- Whitelists are not saved with the scenario / persistence yet.
+- Items must be registered in an entity item catalog (faction or general) to appear – same as vanilla.
+- The editor lists at most 150 rows at once; use categories or the search.
