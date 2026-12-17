@@ -65,6 +65,9 @@ class TFP_ReviveSettings
 	[Attribute("0.3", desc: "Chance (0..1) per CPR cycle that the heart restarts. Needs blood above the cardiac arrest level", params: "0 1")]
 	float m_fCPRSuccessChance;
 
+	[Attribute("0", desc: "TEST ONLY: every character that goes down starts in cardiac arrest (no pulse), so CPR can be tested without waiting for blood loss")]
+	bool m_bTestStartInCardiacArrest;
+
 	[Attribute("1", desc: "Play the CPR animation (medic kneels next to the patient). If it does not work in your setup, switch it off: CPR itself works without")]
 	bool m_bCPRAnimation;
 

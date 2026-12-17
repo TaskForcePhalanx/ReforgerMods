@@ -299,7 +299,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		float limit = settings.m_fCardiacArrestBloodScaled;
 
 		// Once the heart has stopped it only restarts with CPR, not by itself when blood is restored
-		if (blood < limit || m_iTFP_Pulse == 0)
+		if (blood < limit || m_iTFP_Pulse == 0 || (settings.m_bTestStartInCardiacArrest && m_iTFP_Pulse == -1))
 		{
 			pulse = 0;
 			if (arrest < 0)

@@ -99,3 +99,17 @@ Checklist:
 Multiplayer (dedicated server + 2 clients) is the important test: revive goes through a server RPC.
 
 Please send the log lines with `TFP_Revive` and any script errors.
+
+## Solo test with AI patients (single player)
+
+1. Edit `Configs/TFP_Revive/TFP_ReviveSettings.conf`: in the `m_AI` block set `m_bEnabled 1`.
+   Optional for faster tests: `m_fBleedOutTime 120`, `m_fCPRSuccessChance 1`, and `m_bTestStartInCardiacArrest 1`
+   (every downed character starts without pulse, so CPR can be tested immediately).
+2. Restart Workbench completely (the config is cached while scripts are loaded), then Play a world with AI.
+3. Shoot an AI in the torso or leg until it drops (headshots with a rifle may kill instantly, that is intended).
+   Log shows `[TFP_Revive] AI ... is down`.
+4. Walk to the AI (within 3 m), perform **Open Medical Menu**, check status `DOWN`, pulse or `NO PULSE`, blood %.
+5. Stop bleeding (bandage/tourniquet), start CPR if there is no pulse, give saline if blood < 50%, click **Revive patient**.
+
+Not testable solo: reviving a downed *player* (needs a second human), the player's own "You are down" hint and
+the pause menu Respawn while down (shoot yourself via an AI instead: set `m_Players` enabled, let an AI down you).
