@@ -1,0 +1,240 @@
+FrameWidgetClass {
+ Name "TFP_ArsenalMenuRoot"
+ {
+  ImageWidgetClass "{44232FC3A767170A}" {
+   Name "Background"
+   Slot FrameWidgetSlot "{5369CC4781EACE13}" {
+    Anchor 0 0 1 1
+    PositionX 0
+    OffsetLeft 0
+    PositionY 0
+    OffsetTop 0
+    SizeX 0
+    OffsetRight 0
+    SizeY 0
+    OffsetBottom 0
+   }
+   Color 0 0 0 0.12
+  }
+  FrameWidgetClass "{057145AE3A34A51E}" {
+   Name "Panel"
+   Slot FrameWidgetSlot "{1C3ED59F7BD3BBB4}" {
+    Anchor 0.5 0.5 0.5 0.5
+    PositionX 0
+    OffsetLeft 0
+    PositionY 0
+    OffsetTop 0
+    SizeX 1760
+    OffsetRight -1760
+    SizeY 900
+    OffsetBottom -900
+    Alignment 0.5 0.5
+   }
+   {
+    ImageWidgetClass "{584A12BB360C54DB}" {
+     Name "PanelBackground"
+     Slot FrameWidgetSlot "{BA147AEBAC77900B}" {
+      Anchor 0 0 1 1
+      PositionX 0
+      OffsetLeft 0
+      PositionY 0
+      OffsetTop 0
+      SizeX 0
+      OffsetRight 0
+      SizeY 0
+      OffsetBottom 0
+     }
+     Color 0.08 0.09 0.1 0.35
+    }
+    TextWidgetClass "{F2378C71419A2C2E}" {
+     Name "Title"
+     Slot FrameWidgetSlot "{4471ED2359704559}" {
+      Anchor 0 0 0 0
+      PositionX 0
+      OffsetLeft 0
+      PositionY 0
+      OffsetTop 0
+      SizeX 100
+      OffsetRight -100
+      SizeY 100
+      OffsetBottom -100
+     }
+     Text "Arsenal"
+     FontProperties FontProperties "{B4B4B94685BE89CB}" {
+      Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt"
+     }
+     "Font Size" 32
+     "Min Font Size" 32
+    }
+    TextWidgetClass "{B4F03849A4CC2276}" {
+     Name "Info"
+     Slot FrameWidgetSlot "{4BEE0E3F1BD7104A}" {
+      Anchor 0 0 0 0
+      PositionX 0
+      OffsetLeft 0
+      PositionY 0
+      OffsetTop 0
+      SizeX 100
+      OffsetRight -100
+      SizeY 100
+      OffsetBottom -100
+     }
+     Text ""
+     FontProperties FontProperties "{5CAC35950D4C7C76}" {
+      Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+     }
+     "Font Size" 20
+     "Min Font Size" 20
+     Color 0.75 0.75 0.75 1
+    }
+    ScrollLayoutWidgetClass "{F56400C216EA1379}" {
+     Name "SlotScroll"
+     Slot FrameWidgetSlot "{D55CB3A4FB70DCB0}" {
+      Anchor 0 0 0 0
+      PositionX 0
+      OffsetLeft 0
+      PositionY 0
+      OffsetTop 0
+      SizeX 100
+      OffsetRight -100
+      SizeY 100
+      OffsetBottom -100
+     }
+     {
+      VerticalLayoutWidgetClass "{BC42025B4BE11130}" {
+       Name "SlotList"
+       Slot AlignableSlot "{397B8A807DAA95E6}" {
+        HorizontalAlign 3
+       }
+      }
+     }
+    }
+    FrameWidgetClass "{2F654A8ADE5FEB14}" {
+     Name "SearchHolder"
+     Slot FrameWidgetSlot "{C17395BF6C9E5849}" {
+      Anchor 0 0 0 0
+      PositionX 0
+      OffsetLeft 0
+      PositionY 0
+      OffsetTop 0
+      SizeX 100
+      OffsetRight -100
+      SizeY 100
+      OffsetBottom -100
+     }
+    }
+    ScrollLayoutWidgetClass "{48C1BA1E97C8F487}" {
+     Name "ItemScroll"
+     Slot FrameWidgetSlot "{D70C37FB947FA0D9}" {
+      Anchor 0 0 0 0
+      PositionX 0
+      OffsetLeft 0
+      PositionY 0
+      OffsetTop 0
+      SizeX 100
+      OffsetRight -100
+      SizeY 100
+      OffsetBottom -100
+     }
+     {
+      VerticalLayoutWidgetClass "{E0868F853861A159}" {
+       Name "ItemList"
+       Slot AlignableSlot "{A6616BC0FABD32E7}" {
+        HorizontalAlign 3
+       }
+      }
+     }
+    }
+    ItemPreviewWidgetClass "{CC1ED28C5D7C243B}" {
+     Name "playerRender"
+     Slot FrameWidgetSlot "{FFA1BF4CDE55B084}" {
+      Anchor 0 0 0 0
+      PositionX 0
+      OffsetLeft 0
+      PositionY 0
+      OffsetTop 0
+      SizeX 100
+      OffsetRight -100
+      SizeY 100
+      OffsetBottom -100
+     }
+     "Ignore Cursor" 0
+     Format LDR
+     "Use clear color" 1
+     "Clear Color" 0.04 0.045 0.05 0
+     "Blend mode" Blend
+    }
+    VerticalLayoutWidgetClass "{F7170533CE48A1B4}" {
+     Name "RightTabs"
+     Slot FrameWidgetSlot "{E1866DA54726829D}" {
+      Anchor 0 0 0 0
+      PositionX 0
+      OffsetLeft 0
+      PositionY 0
+      OffsetTop 0
+      SizeX 100
+      OffsetRight -100
+      SizeY 100
+      OffsetBottom -100
+     }
+    }
+    ScrollLayoutWidgetClass "{9CFADC76D905378F}" {
+     Name "RightScroll"
+     Slot FrameWidgetSlot "{1620410B859E5D20}" {
+      Anchor 0 0 0 0
+      PositionX 0
+      OffsetLeft 0
+      PositionY 0
+      OffsetTop 0
+      SizeX 100
+      OffsetRight -100
+      SizeY 100
+      OffsetBottom -100
+     }
+     {
+      VerticalLayoutWidgetClass "{BC87619BB4D7761A}" {
+       Name "RightList"
+       Slot AlignableSlot "{58548E8DD4A4935F}" {
+        HorizontalAlign 3
+       }
+      }
+     }
+    }
+    HorizontalLayoutWidgetClass "{6EB366059544B725}" {
+     Name "Toolbar"
+     Slot FrameWidgetSlot "{375B284D4426AEA2}" {
+      Anchor 0 0 0 0
+      PositionX 0
+      OffsetLeft 0
+      PositionY 0
+      OffsetTop 0
+      SizeX 100
+      OffsetRight -100
+      SizeY 100
+      OffsetBottom -100
+     }
+    }
+    TextWidgetClass "{A7E2931BD3EAB7B5}" {
+     Name "Feedback"
+     Slot FrameWidgetSlot "{5801D8453FE6AEBA}" {
+      Anchor 0 0 0 0
+      PositionX 0
+      OffsetLeft 0
+      PositionY 0
+      OffsetTop 0
+      SizeX 100
+      OffsetRight -100
+      SizeY 100
+      OffsetBottom -100
+     }
+     Text ""
+     FontProperties FontProperties "{EAD98EAD0A655A57}" {
+      Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+     }
+     "Font Size" 18
+     "Min Font Size" 18
+    }
+   }
+  }
+ }
+}

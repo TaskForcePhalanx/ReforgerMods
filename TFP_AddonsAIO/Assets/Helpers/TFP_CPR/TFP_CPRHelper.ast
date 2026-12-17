@@ -1,0 +1,15 @@
+AnimSetTemplateSource {
+ Groups {
+  AnimSetTemplateSource_AnimationGroup "{6A0B1C2D3E4F5061}" {
+   Name "Animation"
+   Animations {
+    "In"
+    "Loop"
+    "Out"
+   }
+   Columns {
+    "Default"
+   }
+  }
+ }
+}

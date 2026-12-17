@@ -1,0 +1,8 @@
+GameProject {
+ ID "TFP_AddonsAIO"
+ GUID "7A3C91E5D2B84F60"
+ TITLE "TFP Addons AIO"
+ Dependencies {
+  "58D0FB3206B6F859"
+ }
+}
