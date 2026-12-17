@@ -1125,7 +1125,9 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 			return;
 
 		float capacity, armor, armorPct;
-		Resource resource = Resource.Load(prefab);
+		Resource resource;
+		if (!prefab.IsEmpty())
+			resource = Resource.Load(prefab);
 		if (m_Character && resource && resource.IsValid())
 		{
 			EntitySpawnParams params = new EntitySpawnParams();

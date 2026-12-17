@@ -25,6 +25,9 @@ class TFP_ArsenalCompatibility
 	//------------------------------------------------------------------------------------------------
 	protected static string ReadMagazineWellClassName(ResourceName prefab)
 	{
+		if (prefab.IsEmpty())
+			return string.Empty;
+
 		Resource resource = Resource.Load(prefab);
 		if (!resource || !resource.IsValid())
 			return string.Empty;

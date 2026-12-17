@@ -282,6 +282,9 @@ class TFP_ArsenalServer
 	//------------------------------------------------------------------------------------------------
 	protected static IEntity SpawnNearby(IEntity character, ResourceName prefab)
 	{
+		if (prefab.IsEmpty())
+			return null;
+
 		Resource resource = Resource.Load(prefab);
 		if (!resource || !resource.IsValid())
 			return null;
