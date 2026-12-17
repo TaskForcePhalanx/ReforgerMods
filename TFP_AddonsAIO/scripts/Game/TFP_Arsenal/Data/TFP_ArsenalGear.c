@@ -159,6 +159,23 @@ class TFP_ArsenalGear
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Grenades are weapon slots too (type frag/smoke), and must not be mistaken for the primary weapon.
+	//! Underbarrel launchers are attachments of the rifle, not a weapon of their own.
+	static bool IsSlotWeapon(BaseWeaponComponent weapon)
+	{
+		switch (weapon.GetWeaponType())
+		{
+			case EWeaponType.WT_NONE:
+			case EWeaponType.WT_FRAGGRENADE:
+			case EWeaponType.WT_SMOKEGRENADE:
+			case EWeaponType.WT_GRENADELAUNCHER:
+				return false;
+		}
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! \return Weapon the character carries in the slot of the given category (null if none)
 	static IEntity GetWeaponOfCategory(IEntity character, TFP_EArsenalCategory category)
 	{
@@ -167,7 +184,10 @@ class TFP_ArsenalGear
 		foreach (IEntity weaponEntity : weapons)
 		{
 			BaseWeaponComponent weapon = BaseWeaponComponent.Cast(weaponEntity.FindComponent(BaseWeaponComponent));
-			if (weapon && GetWeaponCategory(weapon) == category)
+			if (!weapon || !IsSlotWeapon(weapon))
+				continue;
+
+			if (GetWeaponCategory(weapon) == category)
 				return weaponEntity;
 		}
 

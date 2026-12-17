@@ -981,6 +981,14 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 
 		SortLeftIndices(indices);
 
+		// Variants (e.g. rifles with different preset attachments) share a display name: tell them apart by prefab name
+		map<string, int> nameCounts = new map<string, int>();
+		foreach (int index : indices)
+		{
+			string countedName = m_Catalog.Get(index).GetDisplayName();
+			nameCounts.Set(countedName, nameCounts.Get(countedName) + 1);
+		}
+
 		int shown;
 		foreach (int index : indices)
 		{
@@ -997,6 +1005,9 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 			CreateIcon(row, entry.m_sPrefab, ICON_SIZE);
 
 			string name = entry.GetDisplayName();
+			if (nameCounts.Get(name) > 1)
+				name += " (" + GetShortPrefabName(entry.m_sPrefab) + ")";
+
 			if (!m_sSearch.IsEmpty())
 				name += "   [" + TFP_ArsenalCategoryHelper.GetLabel(entry.m_eCategory) + "]";
 
@@ -1024,6 +1035,18 @@ class TFP_ArsenalMenu : ChimeraMenuBase
 
 		if (indices.Count() > shown)
 			CreateLabel(m_wItemList, string.Format("... %1 more, use the search to narrow down", indices.Count() - shown));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! File name of the prefab without path and extension
+	protected static string GetShortPrefabName(ResourceName prefab)
+	{
+		string name = FilePath.StripPath(prefab);
+		int dot = name.IndexOf(".");
+		if (dot > 0)
+			name = name.Substring(0, dot);
+
+		return name;
 	}
 
 	//------------------------------------------------------------------------------------------------
