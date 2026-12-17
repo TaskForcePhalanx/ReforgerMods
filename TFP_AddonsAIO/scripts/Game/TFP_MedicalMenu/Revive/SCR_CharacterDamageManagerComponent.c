@@ -604,6 +604,12 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return;
 		}
 
+		if (m_TFP_CPRHelper && m_TFP_CPRHelper.HasPerformerLeft())
+		{
+			TFP_StopCPR("CPR stopped: you left the patient", false);
+			return;
+		}
+
 		TFP_ReviveSettings settings = TFP_ReviveSettings.Get();
 		if (vector.Distance(medic.GetOrigin(), GetOwner().GetOrigin()) > settings.m_fReviveMaxDistance)
 		{
