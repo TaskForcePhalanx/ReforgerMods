@@ -7,6 +7,42 @@ modded class SCR_PlayerController : PlayerController
 	protected RplId m_TFP_RevivePatientId = RplId.Invalid();
 
 	//------------------------------------------------------------------------------------------------
+	//! Client: tell the server who the consumable in the medic's hand is meant for.
+	//! Vanilla remembers the treatment target only on the machine that performed the user action.
+	//! If the server does not know it, it applies the effect (saline, bandage, ...) to the medic himself
+	//! when the item use finishes, so the patient never receives it.
+	void TFP_RequestSetTreatmentTarget(IEntity item, IEntity target)
+	{
+		if (!item || !target)
+			return;
+
+		Rpc(RpcAsk_TFP_SetTreatmentTarget, Replication.FindItemId(item), Replication.FindItemId(target));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_TFP_SetTreatmentTarget(RplId itemId, RplId targetId)
+	{
+		SCR_ChimeraCharacter medic = SCR_ChimeraCharacter.Cast(GetControlledEntity());
+		IEntity item = IEntity.Cast(Replication.FindItem(itemId));
+		SCR_ChimeraCharacter target = SCR_ChimeraCharacter.Cast(Replication.FindItem(targetId));
+		if (!medic || !item || !target)
+			return;
+
+		// Only the item the medic really holds
+		CharacterControllerComponent controller = medic.GetCharacterController();
+		if (!controller || controller.GetAttachedGadgetAtLeftHandSlot() != item)
+			return;
+
+		if (vector.Distance(medic.GetOrigin(), target.GetOrigin()) > TFP_ReviveSettings.Get().m_fReviveMaxDistance + 2)
+			return;
+
+		SCR_ConsumableItemComponent consumable = SCR_ConsumableItemComponent.Cast(item.FindComponent(SCR_ConsumableItemComponent));
+		if (consumable)
+			consumable.SetTargetCharacter(target);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Client: ask the server to revive the given downed character
 	void TFP_RequestRevive(IEntity patient)
 	{

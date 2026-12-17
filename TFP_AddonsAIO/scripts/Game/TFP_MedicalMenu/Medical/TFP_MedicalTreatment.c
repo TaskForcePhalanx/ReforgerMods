@@ -195,6 +195,11 @@ class TFP_MedicalTreatment
 			return;
 		}
 
+		// Multiplayer: the server has to know the patient before the item use finishes
+		SCR_PlayerController playerController = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (playerController)
+			playerController.TFP_RequestSetTreatmentTarget(m_Item, m_Target);
+
 		if (!PerformUserAction(m_User, action))
 		{
 			Finish("Action could not be performed", false);
