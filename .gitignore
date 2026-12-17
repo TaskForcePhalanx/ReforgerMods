@@ -1,0 +1,4 @@
+# Enfusion Workbench generated files
+resourceDatabase.rdb
+*.rdb
+.workbench/
