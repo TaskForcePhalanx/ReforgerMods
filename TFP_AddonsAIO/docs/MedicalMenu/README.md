@@ -46,6 +46,14 @@ Mods that extend these actions (e.g. ACE Medical) should work along automaticall
 | `scripts/.../UserActions/SCR_InspectCasualtyUserAction.c` | "Inspect casualty" now opens the menu |
 | `scripts/.../UserActions/SCR_HealingUserAction.c` | Getter for the consumable type of vanilla actions |
 
+## Treatment history and hotkey
+
+* The menu lists the last treatments of the patient ("[2:15]  Name: Saline IV (Chest)"), newest first: items applied by anyone
+  (menu or action wheel), CPR and wake-ups. The server records them (`TFP_MedicalHistory`), the menu asks for them every 2 seconds
+  through `SCR_PlayerController.TFP_RequestHistory`, so every medic sees the same list in multiplayer. Kept in memory only (lost on server restart).
+* Hotkey **H** (rebindable under Controls, action `TFP_OpenMedicalMenu`) opens the menu for the nearest person within 3 m.
+  Treating yourself is not supported yet.
+
 ## Body figure
 
 The figure is drawn from script as vector shapes (`CanvasWidget` with filled triangle meshes and outlines), colored

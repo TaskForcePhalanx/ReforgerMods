@@ -59,6 +59,12 @@ class TFP_MedicalMenu : ChimeraMenuBase
 	protected SCR_ButtonBaseComponent m_CPRButton;
 
 	protected float m_fRefreshTimer;
+
+	//! Treatment history: how often it is requested from the server and how many lines are shown
+	protected static const float HISTORY_INTERVAL = 2.0;
+	protected static const int HISTORY_LINES = 6;
+	protected float m_fHistoryTimer;
+	protected ref array<TextWidget> m_aHistoryLabels = {};
 	protected string m_sLastStateSignature;
 
 	//------------------------------------------------------------------------------------------------
@@ -109,6 +115,8 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		TFP_MedicalTreatment.GetOnFeedback().Insert(OnTreatmentFeedback);
 
 		m_eSelectedGroup = SelectDefaultGroup();
+		TFP_MedicalHistory.ClearClientData();
+		RequestHistory();
 		SetFeedback("Click a body part, then click an item", true);
 		Refresh(true);
 	}
@@ -120,6 +128,15 @@ class TFP_MedicalMenu : ChimeraMenuBase
 
 		GetGame().GetInputManager().RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnBack);
 		TFP_MedicalTreatment.GetOnFeedback().Remove(OnTreatmentFeedback);
+		TFP_MedicalHistory.ClearClientData();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RequestHistory()
+	{
+		SCR_PlayerController playerController = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (playerController)
+			playerController.TFP_RequestHistory(m_Target);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -135,6 +152,13 @@ class TFP_MedicalMenu : ChimeraMenuBase
 			return;
 
 		m_fRefreshTimer = 0;
+
+		m_fHistoryTimer += REFRESH_INTERVAL;
+		if (m_fHistoryTimer >= HISTORY_INTERVAL)
+		{
+			m_fHistoryTimer = 0;
+			RequestHistory();
+		}
 
 		string reason;
 		if (!TFP_MedicalMenuUtils.CanTreat(m_User, m_Target, reason))
@@ -232,17 +256,77 @@ class TFP_MedicalMenu : ChimeraMenuBase
 			signature += "|" + entry.m_sName + entry.m_iCount.ToString();
 		}
 
+		array<ref TFP_MedicalHistoryEntry> history = TFP_MedicalHistory.GetClientEntries(m_Target);
+		for (int h = 0; h < history.Count() && h < HISTORY_LINES; h++)
+		{
+			signature += "|H" + history[h].m_sMedic + history[h].m_sText;
+		}
+
 		if (!force && signature == m_sLastStateSignature)
+		{
+			UpdateHistoryAges(history);
 			return;
+		}
 
 		m_sLastStateSignature = signature;
-		RebuildItems(damageMan, items);
+		RebuildItems(damageMan, items, history);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void RebuildItems(SCR_CharacterDamageManagerComponent damageMan, array<ref TFP_MedicalItemEntry> items)
+	protected static string FormatHistoryLine(TFP_MedicalHistoryEntry entry)
+	{
+		return "[" + TFP_MedicalHistory.FormatAge(entry.GetClientAgeSec()) + "]  " + entry.m_sMedic + ": " + entry.m_sText;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Ages tick up without rebuilding the list
+	protected void UpdateHistoryAges(array<ref TFP_MedicalHistoryEntry> history)
+	{
+		for (int i = 0; i < m_aHistoryLabels.Count() && i < history.Count(); i++)
+		{
+			if (m_aHistoryLabels[i])
+				m_aHistoryLabels[i].SetText(FormatHistoryLine(history[i]));
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! ACE3 style treatment history below the item list: newest first
+	protected void CreateHistory(array<ref TFP_MedicalHistoryEntry> history)
+	{
+		m_aHistoryLabels.Clear();
+
+		CreateSubHeader(m_wItemList, "Treatment history");
+		if (history.IsEmpty())
+		{
+			CreateHistoryLine("No treatments recorded");
+			return;
+		}
+
+		for (int i = 0; i < history.Count() && i < HISTORY_LINES; i++)
+		{
+			m_aHistoryLabels.Insert(CreateHistoryLine(FormatHistoryLine(history[i])));
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected TextWidget CreateHistoryLine(string text)
+	{
+		TextWidget label = TextWidget.Cast(GetGame().GetWorkspace().CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE, UIColors.NEUTRAL_ACTIVE_STANDBY, 0, m_wItemList));
+		if (!label)
+			return null;
+
+		label.SetFont(REGULAR_FONT);
+		label.SetExactFontSize(19);
+		label.SetText(text);
+		LayoutSlot.SetPadding(label, 4, 1, 0, 1);
+		return label;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RebuildItems(SCR_CharacterDamageManagerComponent damageMan, array<ref TFP_MedicalItemEntry> items, array<ref TFP_MedicalHistoryEntry> history)
 	{
 		ClearChildren(m_wItemList);
+		m_aHistoryLabels.Clear();
 		m_mItemButtons.Clear();
 		m_RemoveTourniquetButton = null;
 		m_ReviveButton = null;
@@ -282,6 +366,7 @@ class TFP_MedicalMenu : ChimeraMenuBase
 		if (items.IsEmpty())
 		{
 			CreateLabel(m_wItemList, "No applicable items in inventory");
+			CreateHistory(history);
 			return;
 		}
 
@@ -298,6 +383,8 @@ class TFP_MedicalMenu : ChimeraMenuBase
 			button.m_OnClicked.Insert(OnItemClicked);
 			m_mItemButtons.Insert(button, entry.m_Item);
 		}
+
+		CreateHistory(history);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -200,6 +200,47 @@ class TFP_MedicalMenuUtils
 		return true;
 	}
 
+	protected static SCR_ChimeraCharacter s_PatientSearchUser;
+	protected static SCR_ChimeraCharacter s_PatientSearchBest;
+	protected static float s_fPatientSearchBestDistance;
+
+	//------------------------------------------------------------------------------------------------
+	//! Nearest other living character within treatment range (used by the hotkey)
+	static SCR_ChimeraCharacter FindNearestPatient(SCR_ChimeraCharacter user)
+	{
+		s_PatientSearchUser = user;
+		s_PatientSearchBest = null;
+		s_fPatientSearchBestDistance = MAX_DISTANCE;
+
+		GetGame().GetWorld().QueryEntitiesBySphere(user.GetOrigin(), MAX_DISTANCE, PatientSearchCallback);
+
+		SCR_ChimeraCharacter result = s_PatientSearchBest;
+		s_PatientSearchUser = null;
+		s_PatientSearchBest = null;
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool PatientSearchCallback(IEntity entity)
+	{
+		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(entity);
+		if (!character)
+			return true;
+
+		string reason;
+		if (!CanTreat(s_PatientSearchUser, character, reason))
+			return true;
+
+		float distance = vector.Distance(s_PatientSearchUser.GetOrigin(), character.GetOrigin());
+		if (distance < s_fPatientSearchBestDistance)
+		{
+			s_fPatientSearchBestDistance = distance;
+			s_PatientSearchBest = character;
+		}
+
+		return true;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	//! All items in the medic's inventory that can be applied to the given body part, grouped by prefab
 	static void FindApplicableItems(SCR_ChimeraCharacter user, SCR_ChimeraCharacter target, ECharacterHitZoneGroup group, notnull array<ref TFP_MedicalItemEntry> outEntries)
