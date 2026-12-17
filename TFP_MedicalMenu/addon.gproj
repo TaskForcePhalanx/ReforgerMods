@@ -1,0 +1,8 @@
+GameProject {
+ ID "TFP_MedicalMenu"
+ GUID "51356CEEE00663ED"
+ TITLE "TFP Medical Menu"
+ Dependencies {
+  "58D0FB3206B6F859"
+ }
+}
