@@ -71,6 +71,27 @@ class TFP_ReviveSettings
 	[Attribute("1", desc: "Play the CPR animation (medic kneels next to the patient). If it does not work in your setup, switch it off: CPR itself works without")]
 	bool m_bCPRAnimation;
 
+	[Attribute("15", desc: "Morphine: heart rate reduction in bpm while it is active (downed patients)", params: "0 60")]
+	float m_fMorphinePulseReduction;
+
+	[Attribute("300", desc: "Morphine: seconds it stays active. Doses given within this time add up for the overdose check", params: "1 3600")]
+	float m_fMorphineDuration;
+
+	[Attribute("3", desc: "Morphine: this many active doses at once cause an overdose (cardiac arrest). 0 = no overdose", params: "0 20")]
+	int m_iMorphineOverdoseDoses;
+
+	[Attribute("0.3", desc: "Morphine: below this blood level (0..1) every dose carries an overdose risk", params: "0 1")]
+	float m_fMorphineLowBloodScaled;
+
+	[Attribute("0.5", desc: "Morphine: chance (0..1) of cardiac arrest per dose while blood is below the low blood level", params: "0 1")]
+	float m_fMorphineLowBloodArrestChance;
+
+	[Attribute("0.4", desc: "Epinephrine: added to the CPR success chance while it is active", params: "0 1")]
+	float m_fEpinephrineCPRBonus;
+
+	[Attribute("180", desc: "Epinephrine: seconds it stays active", params: "1 3600")]
+	float m_fEpinephrineDuration;
+
 	protected static ref TFP_ReviveSettings s_FileSettings;
 
 	//------------------------------------------------------------------------------------------------
@@ -104,6 +125,13 @@ class TFP_ReviveSettings
 				s_FileSettings.m_fCPRCycleSeconds = 15;
 				s_FileSettings.m_fCPRSuccessChance = 0.3;
 				s_FileSettings.m_bCPRAnimation = true;
+				s_FileSettings.m_fMorphinePulseReduction = 15;
+				s_FileSettings.m_fMorphineDuration = 300;
+				s_FileSettings.m_iMorphineOverdoseDoses = 3;
+				s_FileSettings.m_fMorphineLowBloodScaled = 0.3;
+				s_FileSettings.m_fMorphineLowBloodArrestChance = 0.5;
+				s_FileSettings.m_fEpinephrineCPRBonus = 0.4;
+				s_FileSettings.m_fEpinephrineDuration = 180;
 			}
 
 			s_FileSettings.Complete();

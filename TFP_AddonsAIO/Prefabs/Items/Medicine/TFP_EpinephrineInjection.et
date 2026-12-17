@@ -1,0 +1,19 @@
+GenericEntity : "{0D9A5DCF89AE7AA9}Prefabs/Items/Medicine/MorphineInjection_01/MorphineInjection_01.et" {
+ ID "7A3C1E5B2D9F4A60"
+ components {
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName SCR_InventoryUIInfo "{5222EB4D07D865FA}" {
+     Name "Epinephrine Injection"
+     Description "Auto injector. Raises the chance that CPR restarts the heart of a patient in cardiac arrest."
+    }
+   }
+  }
+  SCR_ConsumableItemComponent "{59E68C74C5CEE74F}" {
+   m_ConsumableEffect TFP_ConsumableEpinephrine "{59E68C74C1F3910E}" {
+    m_aDamageEffectsToLoad {
+    }
+   }
+  }
+ }
+}
