@@ -65,7 +65,7 @@ quoted by a workshop mod, not in the script source). Where vanilla death by bloo
   injector) can only be given to a downed patient in cardiac arrest. For `m_fEpinephrineDuration` s the CPR success
   chance is raised by `m_fEpinephrineCPRBonus`. It reports the vanilla MORPHINE consumable type, so the vanilla
   injector action and the medical menu can use it without changing the character prefab.
-  It is not in any loadout yet: place it from the Workbench resource browser, or add it to a mission/arsenal.
+  It is offered in the TFP arsenal for all factions (injected by script in `TFP_ArsenalCatalog`). It is not in the vanilla arsenal or the GM yet, because that needs overriding every vanilla faction catalog file; place it from the Workbench resource browser instead.
 
 ## Reviving
 
