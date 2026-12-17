@@ -6,6 +6,46 @@ modded class SCR_PlayerController : PlayerController
 	//! Server: patient currently being revived by this player (only one at a time)
 	protected RplId m_TFP_RevivePatientId = RplId.Invalid();
 
+	//! Client: hotkey for the medical menu is registered
+	protected bool m_bTFP_HotkeyRegistered;
+
+	//------------------------------------------------------------------------------------------------
+	override void OnControlledEntityChanged(IEntity from, IEntity to)
+	{
+		super.OnControlledEntityChanged(from, to);
+
+		if (m_bTFP_HotkeyRegistered || !to || SCR_PlayerController.GetLocalControlledEntity() != to)
+			return;
+
+		InputManager inputManager = GetGame().GetInputManager();
+		if (!inputManager)
+			return;
+
+		inputManager.AddActionListener("TFP_OpenMedicalMenu", EActionTrigger.DOWN, TFP_OnMedicalMenuHotkey);
+		m_bTFP_HotkeyRegistered = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Hotkey (default H): open the medical menu for the nearest wounded or downed person in reach
+	protected void TFP_OnMedicalMenuHotkey()
+	{
+		if (GetGame().GetMenuManager().IsAnyMenuOpen())
+			return;
+
+		SCR_ChimeraCharacter user = SCR_ChimeraCharacter.Cast(GetControlledEntity());
+		if (!user)
+			return;
+
+		SCR_ChimeraCharacter target = TFP_MedicalMenuUtils.FindNearestPatient(user);
+		if (!target)
+		{
+			SCR_HintManagerComponent.ShowCustomHint("Nobody to treat within reach", "Medical Menu", 2);
+			return;
+		}
+
+		TFP_MedicalMenu.OpenFor(target);
+	}
+
 	//------------------------------------------------------------------------------------------------
 	//! Client: ask the server to revive the given downed character
 	void TFP_RequestRevive(IEntity patient)
@@ -60,14 +100,42 @@ modded class SCR_PlayerController : PlayerController
 			return;
 		}
 
-		SCR_CharacterDamageManagerComponent damageManager = TFP_ReviveUtils.GetDamageManager(SCR_ChimeraCharacter.Cast(Replication.FindItem(patientId)));
+		IEntity patient = Replication.FindItem(patientId);
+		SCR_CharacterDamageManagerComponent damageManager = TFP_ReviveUtils.GetDamageManager(SCR_ChimeraCharacter.Cast(patient));
 		if (!damageManager || !damageManager.TFP_Revive(reason))
 		{
 			TFP_SendReviveFeedback("Slap failed: " + reason, false);
 			return;
 		}
 
+		TFP_MedicalHistory.Add(patient, TFP_MedicalHistory.GetActorName(GetControlledEntity()), "Woke the patient up");
+
 		TFP_SendReviveFeedback("The patient woke up", true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Client: ask the server for the treatment history of the patient shown in the medical menu
+	void TFP_RequestHistory(IEntity patient)
+	{
+		if (patient)
+			Rpc(RpcAsk_TFP_History, Replication.FindItemId(patient));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_TFP_History(RplId patientId)
+	{
+		if (!patientId.IsValid())
+			return;
+
+		Rpc(RpcDo_TFP_History, patientId, TFP_MedicalHistory.Serialize(patientId));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_TFP_History(RplId patientId, string data)
+	{
+		TFP_MedicalHistory.SetClientData(patientId, data);
 	}
 
 	//------------------------------------------------------------------------------------------------

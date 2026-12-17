@@ -506,6 +506,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		Replication.BumpMe();
 
 		Print("[TFP_Revive] CPR started on " + TFP_GetCharacterName(), LogLevel.NORMAL);
+		TFP_MedicalHistory.Add(GetOwner(), TFP_MedicalHistory.GetActorName(GetGame().GetPlayerManager().GetPlayerControlledEntity(medicPlayerId)), "Started CPR");
 
 		if (TFP_ReviveSettings.Get().m_bCPRAnimation)
 			TFP_StartCPRAnimation(GetGame().GetPlayerManager().GetPlayerControlledEntity(medicPlayerId));
@@ -680,6 +681,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		m_iTFP_Pulse = 1;
 		m_fTFP_ArrestRemaining = -1;
 		Print("[TFP_Revive] CPR restarted the heart of " + TFP_GetCharacterName(), LogLevel.NORMAL);
+		TFP_MedicalHistory.Add(GetOwner(), TFP_MedicalHistory.GetActorName(GetGame().GetPlayerManager().GetPlayerControlledEntity(m_iTFP_CPRMedicId)), "CPR restored the heartbeat");
 		TFP_StopCPR("Heartbeat restored", true);
 	}
 
