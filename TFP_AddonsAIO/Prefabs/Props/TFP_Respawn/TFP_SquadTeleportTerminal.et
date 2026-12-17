@@ -1,6 +1,17 @@
 GenericEntity {
  ID "46E33B42A232CFD5"
  components {
+  SCR_EditableEntityComponent "{1EA9FD9E6EC1B96C}" {
+   m_UIInfo SCR_EditableEntityUIInfo "{7D04A4EECAFA11FF}" {
+    Name "TFP Squad Teleport Terminal"
+    Description "Players at this terminal can teleport to their squad (medic first, then squad leader)."
+    m_aAuthoredLabels {
+     7 30
+    }
+   }
+  }
+  RplComponent "{407E1CA07B5A7B56}" {
+  }
   MeshObject "{13D768EC3D292425}" {
    Object "{4D84BA9E2DB4A692}Assets/Props/Military/SupplyBox/SupplyPortableContainers/SupplyPortableContainer_01_large_packaged.xob"
   }
