@@ -167,13 +167,19 @@ class TFP_ArsenalCatalog
 	//! overriding every faction file). They are offered for all factions.
 	protected void AddOwnItems(notnull map<ResourceName, ref TFP_ArsenalCatalogEntry> byPrefab)
 	{
-		ResourceName epinephrine = "{EE13D1EBA6F2C4D2}Prefabs/Items/Medicine/TFP_EpinephrineInjection.et";
-		if (byPrefab.Contains(epinephrine) || !TFP_ArsenalCategoryHelper.IsSupported(SCR_EArsenalItemType.HEAL, SCR_EArsenalItemMode.CONSUMABLE))
+		AddOwnItem(byPrefab, "{EE13D1EBA6F2C4D2}Prefabs/Items/Medicine/TFP_EpinephrineInjection.et", "Epinephrine Injection");
+		AddOwnItem(byPrefab, "{84A2B451E44C0FF4}Prefabs/Items/Medicine/TFP_Painkillers.et", "Painkillers");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddOwnItem(notnull map<ResourceName, ref TFP_ArsenalCatalogEntry> byPrefab, ResourceName prefab, string name)
+	{
+		if (byPrefab.Contains(prefab) || !TFP_ArsenalCategoryHelper.IsSupported(SCR_EArsenalItemType.HEAL, SCR_EArsenalItemMode.CONSUMABLE))
 			return;
 
 		TFP_ArsenalCatalogEntry entry = new TFP_ArsenalCatalogEntry();
-		entry.m_sPrefab = epinephrine;
-		entry.m_sName = "Epinephrine Injection";
+		entry.m_sPrefab = prefab;
+		entry.m_sName = name;
 		entry.m_eItemType = SCR_EArsenalItemType.HEAL;
 		entry.m_eItemMode = SCR_EArsenalItemMode.CONSUMABLE;
 		entry.m_eCategory = TFP_ArsenalCategoryHelper.FromArsenalItem(entry.m_eItemType, entry.m_eItemMode);
@@ -191,7 +197,7 @@ class TFP_ArsenalCatalog
 			}
 		}
 
-		byPrefab.Insert(epinephrine, entry);
+		byPrefab.Insert(prefab, entry);
 	}
 
 	//------------------------------------------------------------------------------------------------

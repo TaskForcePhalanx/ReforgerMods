@@ -44,6 +44,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 	//! Server: world times (ms) at which the active morphine doses / the epinephrine wear off
 	protected ref array<float> m_aTFP_MorphineEnds = {};
 	protected float m_fTFP_EpinephrineEnd;
+	protected float m_fTFP_AutoWakeTimer;
 
 	//------------------------------------------------------------------------------------------------
 	//! Replicated: true while the character is down and needs a revive
@@ -283,6 +284,36 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return;
 		}
 
+		TFP_UpdateAutoWake();
+
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server, once per second while downed: with a pulse and plenty of blood the patient may wake up on his own
+	protected void TFP_UpdateAutoWake()
+	{
+		TFP_ReviveSettings settings = TFP_ReviveSettings.Get();
+		if (settings.m_fAutoWakeChance <= 0 || !m_bTFP_Downed || m_iTFP_Pulse <= 0)
+			return;
+
+		HitZone blood = GetBloodHitZone();
+		if (blood && blood.GetHealthScaled() < settings.m_fAutoWakeBloodScaled)
+		{
+			m_fTFP_AutoWakeTimer = 0;
+			return;
+		}
+
+		m_fTFP_AutoWakeTimer += 1;
+		if (m_fTFP_AutoWakeTimer < settings.m_fAutoWakeIntervalSeconds)
+			return;
+
+		m_fTFP_AutoWakeTimer = 0;
+		if (Math.RandomFloat01() >= settings.m_fAutoWakeChance)
+			return;
+
+		string reason;
+		if (TFP_Revive(reason))
+			Print("[TFP_Revive] " + TFP_GetCharacterName() + " woke up on his own", LogLevel.NORMAL);
 	}
 
 	//------------------------------------------------------------------------------------------------

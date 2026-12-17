@@ -1,0 +1,23 @@
+GenericEntity : "{0D9A5DCF89AE7AA9}Prefabs/Items/Medicine/MorphineInjection_01/MorphineInjection_01.et" {
+ ID "3B8E2F6A1C5D7E94"
+ components {
+  InventoryItemComponent "{5222EB4D0C73006B}" {
+   Attributes SCR_ItemAttributeCollection "{5222EB4D0A2B466B}" {
+    ItemDisplayName SCR_InventoryUIInfo "{5222EB4D07D865FA}" {
+     Name "Painkillers"
+     Description "Auto injector with painkillers. Heals injuries slowly over time. Does not change the heart rate."
+    }
+   }
+  }
+  SCR_ConsumableItemComponent "{59E68C74C5CEE74F}" {
+   m_ConsumableEffect TFP_ConsumablePainkillers "{59E68C74C1F3910E}" {
+    m_fItemRegenerationSpeed 5
+    m_fItemRegenerationDuration 60
+    m_aDamageEffectsToLoad {
+     SCR_MorphineDamageEffect "{6122D60861B541E7}" {
+     }
+    }
+   }
+  }
+ }
+}

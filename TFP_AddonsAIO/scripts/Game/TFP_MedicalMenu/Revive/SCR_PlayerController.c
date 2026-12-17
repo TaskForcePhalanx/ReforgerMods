@@ -34,10 +34,17 @@ modded class SCR_PlayerController : PlayerController
 		}
 
 		float duration = TFP_ReviveSettings.Get().m_fReviveDuration;
+		if (duration <= 0)
+		{
+			// Slap: instant
+			TFP_FinishRevive(patientId);
+			return;
+		}
+
 		m_TFP_RevivePatientId = patientId;
 		GetGame().GetCallqueue().CallLater(TFP_FinishRevive, duration * 1000, false, patientId);
 
-		TFP_SendReviveFeedback("Reviving... stay close to the patient (" + TFP_ReviveUtils.FormatTime(duration) + ")", true);
+		TFP_SendReviveFeedback("Waking the patient... stay close (" + TFP_ReviveUtils.FormatTime(duration) + ")", true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -49,18 +56,18 @@ modded class SCR_PlayerController : PlayerController
 		string reason;
 		if (!TFP_CheckRevive(patientId, reason))
 		{
-			TFP_SendReviveFeedback("Revive failed: " + reason, false);
+			TFP_SendReviveFeedback("Slap failed: " + reason, false);
 			return;
 		}
 
 		SCR_CharacterDamageManagerComponent damageManager = TFP_ReviveUtils.GetDamageManager(SCR_ChimeraCharacter.Cast(Replication.FindItem(patientId)));
 		if (!damageManager || !damageManager.TFP_Revive(reason))
 		{
-			TFP_SendReviveFeedback("Revive failed: " + reason, false);
+			TFP_SendReviveFeedback("Slap failed: " + reason, false);
 			return;
 		}
 
-		TFP_SendReviveFeedback("Patient revived", true);
+		TFP_SendReviveFeedback("The patient woke up", true);
 	}
 
 	//------------------------------------------------------------------------------------------------
