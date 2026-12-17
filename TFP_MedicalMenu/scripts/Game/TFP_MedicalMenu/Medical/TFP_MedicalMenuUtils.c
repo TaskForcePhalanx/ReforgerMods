@@ -127,8 +127,19 @@ class TFP_MedicalMenuUtils
 			summary = "AI soldier";
 
 		CharacterControllerComponent controller = target.GetCharacterController();
+		SCR_CharacterDamageManagerComponent downedDamageMan = GetDamageManager(target);
 		if (controller && controller.GetLifeState() == ECharacterLifeState.DEAD)
+		{
 			summary += "  |  DEAD";
+		}
+		else if (downedDamageMan && downedDamageMan.TFP_IsDowned())
+		{
+			// TFP down system: needs a revive
+			summary += "  |  DOWN";
+			float remaining = downedDamageMan.TFP_GetBleedOutRemaining();
+			if (remaining > 0)
+				summary += " (dies in " + TFP_ReviveUtils.FormatTime(remaining) + ")";
+		}
 		else if (controller && controller.IsUnconscious())
 			summary += "  |  UNCONSCIOUS";
 		else

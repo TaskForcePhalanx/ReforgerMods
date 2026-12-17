@@ -58,4 +58,6 @@ The GUIDs are derived from the file paths, so they stay the same when the script
 
 Written against the vanilla scripts of **Reforger 1.9.0.47**.
 
+The addon also contains the TFP down / revive system (players go down instead of dying), see [REVIVE.md](REVIVE.md).
+
 For testing see [TESTING.md](TESTING.md).

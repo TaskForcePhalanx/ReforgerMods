@@ -223,7 +223,7 @@ class TFP_MedicalTreatment
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void Feedback(string message, bool success)
+	static void Feedback(string message, bool success)
 	{
 		if (!success)
 			Print("[TFP_MedicalMenu] " + message, LogLevel.WARNING);
