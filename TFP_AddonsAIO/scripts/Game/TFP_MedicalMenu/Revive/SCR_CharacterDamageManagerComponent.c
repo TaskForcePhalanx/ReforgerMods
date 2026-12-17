@@ -97,9 +97,8 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		if (!controller || controller.GetLifeState() == ECharacterLifeState.DEAD)
 			return false;
 
-		// Bleeding out is a real death
-		if (m_pBloodHitZone && m_pBloodHitZone.GetDamageState() == ECharacterBloodState.DESTROYED)
-			return false;
+		// No blood left is not an instant death either: the heart stops and the cardiac arrest timer decides
+		// (CPR holds it, saline brings the blood back)
 
 		return true;
 	}

@@ -39,7 +39,7 @@ A revive needs **two things**: a pulse and enough blood.
 4. CPR stops on success, with **Stop CPR**, or when the medic is too far away or incapacitated. The timer then runs again.
 5. Then bandage, give saline up to the minimum blood level and **Revive patient**.
 
-Vanilla blood loss death (blood hit zone empty) can still not be stopped by CPR.
+At 0% blood there is no instant death any more: the heart is stopped and the same timer (`m_fCardiacArrestTimeout`) runs. CPR holds it, saline brings the blood back.
 
 **CPR animation (experimental).** While CPR runs, the medic is put into an invisible one-seat helper
 (`Prefabs/Helpers/TFP_CPRHelperCompartment.et`) next to the patient. Its animation graph plays the vanilla clips
@@ -99,7 +99,7 @@ Global:
 | `m_fReviveHealthScaled` | 0.3 | Minimum health after revive |
 | `m_fReviveMinBloodScaled` | 0.5 | Blood level (0..1) needed to revive. Vanilla knocks out at ~33% |
 | `m_fCardiacArrestBloodScaled` | 0.2 | Below this blood level the heart stops |
-| `m_fCardiacArrestTimeout` | 120 | Seconds without pulse before death |
+| `m_fCardiacArrestTimeout` | 180 | Seconds without pulse before death |
 | `m_fCPRCycleSeconds` | 15 | Seconds per CPR cycle |
 | `m_fCPRSuccessChance` | 0.3 | Chance per cycle that the heart restarts |
 | `m_bCPRAnimation` | 1 | Play the CPR animation (medic kneels next to the patient) |
