@@ -29,6 +29,7 @@ ACE3 style arsenal for Arma Reforger that the Game Master can set up in seconds.
     *Ammo: only for my weapons* filters magazines to the weapons you carry.
   - *Primary / handgun / launcher:* every attachment slot of the carried weapon (optic, muzzle, ...) with the
     attachments that fit, click to attach/replace, "remove" to take it off.
+- **Sorting:** the sort button above the item list cycles through name A-Z / Z-A and, where it applies, capacity (containers) and armor (armored gear). Capacity / armor are shown in each row. The window is semi-transparent.
 - **Loadouts** (bottom bar): *Save loadout* stores your current gear (clothing, weapons + attachments, content of
   uniform/vest/backpack) in `$profile:TFP_Arsenal/loadouts.txt`. In the *Loadouts* view you can load a loadout
   (click), *share* it with everybody on the server, and load/keep/remove loadouts others shared.

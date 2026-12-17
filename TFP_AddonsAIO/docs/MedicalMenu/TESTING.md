@@ -76,7 +76,7 @@ See [REVIVE.md](REVIVE.md) for the rules. For a single player test:
 Checklist:
 
 - [ ] The AI does not die but falls unconscious. Log: `[TFP_Revive] ... is down`.
-- [ ] Medical menu on it shows `DOWN`, pulse and blood, and a **Revive patient** button.
+- [ ] Medical menu on it shows `DOWN`, pulse and blood, and a **Slap patient** button.
 - [ ] While it bleeds, Revive answers "Stop all bleeding first".
 - [ ] After bandaging: Revive → "Reviving..." → after 10 s "Patient revived", the AI wakes up.
 - [ ] Walking away during the 10 s gives "Revive failed: Patient is too far away".
@@ -109,7 +109,7 @@ Please send the log lines with `TFP_Revive` and any script errors.
 3. Shoot an AI in the torso or leg until it drops (headshots with a rifle may kill instantly, that is intended).
    Log shows `[TFP_Revive] AI ... is down`.
 4. Walk to the AI (within 3 m), perform **Open Medical Menu**, check status `DOWN`, pulse or `NO PULSE`, blood %.
-5. Stop bleeding (bandage/tourniquet), start CPR if there is no pulse, give saline if blood < 50%, click **Revive patient**.
+5. Stop bleeding (bandage/tourniquet), start CPR if there is no pulse, give saline if blood < 50%, click **Slap patient**.
 
 Not testable solo: reviving a downed *player* (needs a second human), the player's own "You are down" hint and
 the pause menu Respawn while down (shoot yourself via an AI instead: set `m_Players` enabled, let an AI down you).

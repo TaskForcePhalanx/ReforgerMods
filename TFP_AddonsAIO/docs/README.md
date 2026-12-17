@@ -10,7 +10,7 @@ Documentation for mission makers, Game Masters and server admins. One Workbench 
 | Module | What it does | Details |
 | --- | --- | --- |
 | **Medical Menu** | ACE3-style menu: inspect another character's wounds, treat from your own inventory | [MedicalMenu/README.md](MedicalMenu/README.md) |
-| **Down / Revive system** | Players go down instead of dying; pulse, cardiac arrest, CPR, revive, morphine, epinephrine | [MedicalMenu/REVIVE.md](MedicalMenu/REVIVE.md) |
+| **Down / Revive system** | Players go down instead of dying; pulse, cardiac arrest, CPR, slap (wake-up), auto wake-up, morphine, painkillers, epinephrine | [MedicalMenu/REVIVE.md](MedicalMenu/REVIVE.md) |
 | **Arsenal** | ACE3-style arsenal, GM turns any vanilla arsenal box into a full/whitelist arsenal; loadouts | [Arsenal/README.md](Arsenal/README.md) |
 | **Squad Teleport (Respawn)** | Terminal at base to teleport to your squad (medic > leader > member) | [Respawn/README.md](Respawn/README.md) |
 
@@ -27,8 +27,9 @@ Test checklists: [MedicalMenu/TESTING.md](MedicalMenu/TESTING.md), [Arsenal/TEST
 | Role | Module | How to use |
 | --- | --- | --- |
 | Player | Medical Menu | Look at a wounded character, action **Open Medical Menu** |
-| Player | Revive | Medic opens the menu on a downed player: stop bleeding, saline, **Start CPR** (no pulse), **Revive patient** |
-| Player | Arsenal | **Open Arsenal** on a TFP arsenal box |
+| Player | Revive | Medic opens the menu on a downed player: stop bleeding, saline, **Start CPR** (no pulse), **Slap patient** |
+| Player | CPR | While CPR runs a hint shows the key to stop it (exit key); walking away also stops it |
+| Player | Arsenal | **Open Arsenal** on a TFP arsenal box; sort lists by name, capacity or armor |
 | Player | Squad Teleport | Use the terminal at base: **Teleport to <squad>** |
 | Game Master | Arsenal | Right click an arsenal box → **TFP Arsenal**, pick mode, build whitelist, **SAVE** |
 | Game Master | Squad Teleport | Place `TFP Squad Teleport Terminal` from the content browser, or right click any object → **Add squad teleport** |
