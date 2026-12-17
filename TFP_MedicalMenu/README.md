@@ -48,11 +48,12 @@ Mods that extend these actions (e.g. ACE Medical) should work along automaticall
 
 ## Body figure textures
 
-Each body part is a white texture tinted from script, so one set of textures covers every health color.
-The textures are generated, not drawn by hand: `tools/TFP_MedicalMenu/generate_body_figure.py`
-(Python 3 with numpy, scipy, Pillow) writes the `.png` source, the `.edds` and the `.edds.meta` for every part and
+Each body part is a grayscale texture tinted from script, so one set of textures covers every health color.
+The source is the front view drawing `tools/TFP_MedicalMenu/body_source.png` (made by TFP).
+`tools/TFP_MedicalMenu/generate_body_figure.py` (Python 3 with numpy, scipy, Pillow, opencv-python-headless)
+cuts the figure out, removes the highlights baked into the drawing, splits it into the 7 hit zones and writes the `.png` source, the `.edds` and the `.edds.meta` for every part and
 prints the `CreatePart(...)` lines for `TFP_MedicalBodyFigure.c`. `tools/TFP_MedicalMenu/preview.png` shows the result.
-To change the shape, edit the coordinates in the script, run it and paste the printed lines into the script file.
+To change the drawing, replace `body_source.png` (adjust the cut lines at the top of the script if needed), run it and paste the printed lines into the script file.
 The GUIDs are derived from the file paths, so they stay the same when the script is re-run.
 
 Written against the vanilla scripts of **Reforger 1.9.0.47**.

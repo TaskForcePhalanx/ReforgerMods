@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
-"""Generate the body silhouette textures for TFP_MedicalMenu.
+"""Generate the body figure textures for TFP_MedicalMenu from body_source.png.
 
-Every body part (hit zone group) gets two textures with the same size:
-  TFP_BodyFigure_<Part>.png/.edds          white fill with a soft darker rim (tinted by health color in script)
+body_source.png is the front view drawing made by Pascal (TFP). The script
+  1. cuts the figure out of the dark background,
+  2. removes the baked-in highlights of the drawing (red arm, white outline),
+  3. turns it into a grayscale shading texture (tinted by health color in script),
+  4. splits it into the 7 hit zone groups with a small seam between neighboring parts.
+
+Every body part gets two textures with the same size:
+  TFP_BodyFigure_<Part>.png/.edds          grayscale fill (tinted by health color in script)
   TFP_BodyFigure_<Part>_Outline.png/.edds  the same shape grown by OUTLINE px (tinted as border / selection)
 
 Textures are cropped to the part, so the script places each part at its own rectangle.
 The rectangles are printed at the end as Enforce Script lines for TFP_MedicalBodyFigure.c.
 
-Coordinates below are in "figure pixels" (figure = 300 x 470 at 1920x1080 reference resolution).
+Figure coordinates: figure = 300 x 470 "figure pixels" at 1920x1080 reference resolution.
 Front view: the patient's RIGHT side is on the LEFT of the image.
 
-Requirements: Python 3, numpy, scipy, Pillow.
+Requirements: Python 3, numpy, scipy, Pillow, opencv-python-headless.
 Usage: python generate_body_figure.py   (writes into TFP_MedicalMenu/UI/Textures/TFP_MedicalMenu/BodyFigure)
 """
 
@@ -19,159 +25,123 @@ import hashlib
 import os
 import struct
 
+import cv2
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 from scipy import ndimage
 
 FIG_W, FIG_H = 300, 470
-SS = 8           # supersampling factor used for drawing
+SS = 4           # working resolution: pixels per figure pixel
 OUT_SCALE = 2    # texture pixels per figure pixel
 OUTLINE = 2      # outline width in figure pixels
-RIM = 5          # width of the darker rim inside the fill, figure pixels
-RIM_SHADE = 0.85 # brightness at the very edge of the fill
+SEAM = 2.5       # gap between neighboring parts, figure pixels
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ADDON_DIR = os.path.join(REPO_ROOT, "TFP_MedicalMenu")
 TEX_DIR_REL = "UI/Textures/TFP_MedicalMenu/BodyFigure"
 TEX_DIR = os.path.join(ADDON_DIR, TEX_DIR_REL)
+SOURCE = os.path.join(os.path.dirname(__file__), "body_source.png")
+
+# Source drawing: center line of the body and where its top lands in the figure
+SRC_CENTER_X = 163.5
+SRC_OFFSET_Y = -23     # figure y = source y + SRC_OFFSET_Y
+SRC_SCALE = 1.0        # figure pixels per source pixel
+
+# Cut lines, in source pixels. dx = distance from the center line.
+HEAD_CUT_Y = 93                    # below the neck
+ARM_CUT = ((98, 33.5), (174, 44.5))  # shoulder crease: (y, dx) at top and at the armpit; below: dx > 44.5
+UPPER_LOWER_TORSO_Y = 180          # below the ribs
+HIP_CUT = ((240, 42), (264, 0))    # (y, dx) at the outer hip and at the crotch
 
 
 # ------------------------------------------------------------------------------------------------
-# Drawing helpers (all coordinates in figure pixels)
-def new_canvas():
-	return Image.new("L", (FIG_W * SS, FIG_H * SS), 0)
+def load_source():
+	"""Returns (mask, shade) of the cleaned source drawing at source resolution."""
+	rgb = np.asarray(Image.open(SOURCE).convert("RGB")).astype(np.int32)
+	r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+
+	red = (r > 150) & (g < 90)                         # highlighted arm in the drawing
+	white = (r > 170) & (g > 170) & (b > 170)          # selection outline in the drawing
+	skin = (r > 110) & (r - g > 25) & ~red
+
+	# Figure mask: largest connected blob of skin + highlight, white outline bridged by closing
+	body = skin | red
+	body = ndimage.binary_closing(body, iterations=3)
+	labels, count = ndimage.label(body)
+	sizes = ndimage.sum(body, labels, range(1, count + 1))
+	body = ndimage.binary_fill_holes(labels == np.argmax(sizes) + 1)
+
+	# Shading from skin brightness
+	lum = (0.3 * r + 0.59 * g + 0.11 * b).astype(np.float32)
+
+	# Red arm: take the shading of the other arm (mirrored)
+	h, w = lum.shape
+	ys, xs = np.nonzero(red)
+	mx = np.round(2 * SRC_CENTER_X - xs).astype(int)
+	ok = (mx >= 0) & (mx < w) & skin[ys, np.clip(mx, 0, w - 1)]
+	lum[ys[ok], xs[ok]] = lum[ys[ok], mx[ok]]
+	# Anti-aliased pixels of the white outline are pinkish-white: treat the whole outline band as unknown
+	fixed = skin & ~ndimage.binary_dilation(white, iterations=2)
+	fixed[ys[ok], xs[ok]] = True
+
+	# Everything else inside the body that is not clean skin (white outline, leftovers): inpaint
+	holes = (body & ~fixed).astype(np.uint8) * 255
+	lum8 = np.clip(lum, 0, 255).astype(np.uint8)
+	lum = cv2.inpaint(lum8, holes, 3, cv2.INPAINT_TELEA).astype(np.float32)
+
+	# Normalize: bright skin -> 1.0, keep the drawing's contrast a bit stronger
+	ref = np.percentile(lum[body], 97)
+	shade = np.clip(lum / ref, 0, 1) ** 1.3
+	shade = np.clip(shade, 0.3, 1.0)
+	return body, shade
 
 
-def to_mask(img):
-	return np.asarray(img) > 127
-
-
-def smooth(mask, radius):
-	"""Round off corners: blur + threshold."""
-	if radius <= 0:
-		return mask
-	blurred = ndimage.gaussian_filter(mask.astype(np.float32), radius * SS / 2.0)
-	return blurred > 0.5
-
-
-def ellipse(cx, cy, rx, ry):
-	img = new_canvas()
-	ImageDraw.Draw(img).ellipse([(cx - rx) * SS, (cy - ry) * SS, (cx + rx) * SS, (cy + ry) * SS], fill=255)
-	return to_mask(img)
-
-
-def polygon(points, round_radius=0):
-	img = new_canvas()
-	ImageDraw.Draw(img).polygon([(x * SS, y * SS) for x, y in points], fill=255)
-	return smooth(to_mask(img), round_radius)
-
-
-def limb(chain):
-	"""Tapered limb through (x, y, radius) points, drawn by stamping circles along each segment."""
-	img = new_canvas()
-	draw = ImageDraw.Draw(img)
-	for (x0, y0, r0), (x1, y1, r1) in zip(chain, chain[1:]):
-		steps = int(max(abs(x1 - x0), abs(y1 - y0)) * SS) + 1
-		for i in range(steps + 1):
-			t = i / steps
-			x = (x0 + (x1 - x0) * t) * SS
-			y = (y0 + (y1 - y0) * t) * SS
-			r = (r0 + (r1 - r0) * t) * SS
-			draw.ellipse([x - r, y - r, x + r, y + r], fill=255)
-	return to_mask(img)
-
-
-def mirror(chain_or_points):
-	return [(FIG_W - p[0],) + tuple(p[1:]) for p in chain_or_points]
-
-
-# ------------------------------------------------------------------------------------------------
-# Body parts
-#
-# The whole body is drawn as ONE smooth silhouette (union of shapes, blurred and thresholded so the joints
-# blend organically), then cut into the hit zone groups along a few lines with a small gap between parts.
-# Shapes are given for the screen-right half (x >= 150) and mirrored.
-SEAM = 3  # gap between neighboring parts, figure pixels
-
-TORSO_R = [(150, 62), (160, 65), (174, 71), (190, 78), (199, 90), (198, 118), (191, 145), (183, 178),
-	(181, 205), (183, 232), (182, 252), (170, 268), (150, 272)]
-NECK = [(137, 46), (163, 46), (164, 74), (136, 74)]
-JAW = [(131, 28), (169, 28), (167, 46), (158, 56), (142, 56), (133, 46)]
-UPPER_ARM_R = [(210, 90, 16), (216, 120, 14), (220, 150, 12.5), (223, 176, 11)]
-FOREARM_R = [(223, 176, 11), (226, 200, 11), (229, 228, 8.5), (231, 246, 7.5)]
-HAND_R = (234, 263, 9, 15)
-THIGH_R = [(168, 262, 21), (169, 290, 19.5), (168, 325, 16), (166, 362, 12.5)]
-CALF_R = [(166, 362, 12.5), (167, 388, 13), (166, 415, 11), (164, 440, 9)]
-BOOT_R = [(155, 438), (175, 438), (179, 463), (153, 463)]
-
-
-# Anatomy hints baked into the fill as soft darker strokes (polylines, screen-right half, mirrored)
-DETAIL_STROKES = [
-	[(150, 102), (150, 214)],                                  # sternum / linea alba
-	[(154, 128), (164, 133), (176, 132), (189, 122)],          # lower edge of the chest muscle
-	[(157, 80), (170, 83), (186, 86)],                         # collar bone
-	[(152, 150), (166, 148)], [(152, 166), (167, 165)], [(152, 182), (167, 182)], [(152, 198), (166, 199)],  # abs
-	[(168, 146), (170, 175), (168, 205)],                      # side of the abs
-	[(176, 206), (170, 228), (158, 248)],                      # iliac line
-	[(198, 100), (205, 112), (214, 118)],                      # deltoid
-	[(219, 188), (224, 192)],                                  # elbow
-	[(160, 355), (166, 360), (172, 355)],                      # knee
-	[(162, 300), (166, 330)],                                  # thigh muscle
-	[(170, 385), (169, 410)],                                  # shin
-]
-DETAIL_STRENGTH = 0.16
-
-
-def detail_map():
-	img = new_canvas()
-	draw = ImageDraw.Draw(img)
-	for stroke in DETAIL_STROKES:
-		for pts in (stroke, mirror(stroke)):
-			draw.line([(x * SS, y * SS) for x, y in pts], fill=255, width=int(1.4 * SS), joint="curve")
-	d = ndimage.gaussian_filter(np.asarray(img, np.float32) / 255, 1.3 * SS)
-	return 1 - DETAIL_STRENGTH * np.clip(d / max(d.max(), 1e-6), 0, 1)
-
-
-def half_and_mirror(chain):
-	return limb(chain) | limb(mirror(chain))
+def to_figure(arr, order):
+	"""Place a source-resolution array onto the figure canvas at working resolution."""
+	h, w = arr.shape
+	scale = SRC_SCALE * SS
+	out = np.zeros((FIG_H * SS, FIG_W * SS), np.float32)
+	# Affine: figure_ss = (src - (center, 0)) * scale + ((150, offset) * SS)
+	tx = 150 * SS - SRC_CENTER_X * scale
+	ty = SRC_OFFSET_Y * SS
+	m = np.array([[scale, 0, tx], [0, scale, ty]], np.float32)
+	flags = cv2.INTER_CUBIC if order else cv2.INTER_LINEAR
+	return cv2.warpAffine(arr.astype(np.float32), m, (FIG_W * SS, FIG_H * SS), flags=flags, borderValue=0)
 
 
 _regions = None
 
 
-def signed_distance(mask):
-	"""Negative inside, positive outside (supersampled pixels)."""
-	return ndimage.distance_transform_edt(~mask) - ndimage.distance_transform_edt(mask)
-
-
 def body_regions():
-	"""Returns {group: bool mask} of the split silhouette (cached)."""
+	"""Returns (regions {group: bool mask}, shade) at working resolution (cached)."""
 	global _regions
 	if _regions is not None:
 		return _regions
 
-	arms = half_and_mirror(UPPER_ARM_R) | half_and_mirror(FOREARM_R)
-	arms |= ellipse(*HAND_R) | ellipse(FIG_W - HAND_R[0], HAND_R[1], HAND_R[2], HAND_R[3])
-	rest = ellipse(150, 28, 19, 24) | polygon(JAW, 4) | polygon(NECK)
-	rest |= polygon(TORSO_R + mirror(TORSO_R[::-1]))
-	rest |= half_and_mirror(THIGH_R) | half_and_mirror(CALF_R)
-	rest |= polygon(BOOT_R, 3) | polygon(mirror(BOOT_R), 3)
-	body = arms | rest
-	body = smooth(body, 4)
+	src_body, src_shade = load_source()
+	# Smooth edges: upsample the mask as float, then threshold
+	soft = ndimage.gaussian_filter(to_figure(src_body.astype(np.float32), 1), SS * 1.2)
+	body = soft > 0.5
+	shade = np.clip(to_figure(src_shade, 1), 0.3, 1.0)
 
-	# Pixel coordinates in figure pixels, measured from the center line
-	ys, xs = np.mgrid[0:FIG_H * SS, 0:FIG_W * SS].astype(np.float32) / SS
-	dx = np.abs(xs - 150)
-	screen_right = xs >= 150
+	# Source coordinates of every working pixel
+	ys, xs = np.mgrid[0:FIG_H * SS, 0:FIG_W * SS].astype(np.float32)
+	sx = (xs / SS - 150) / SRC_SCALE + SRC_CENTER_X
+	sy = (ys / SS - SRC_OFFSET_Y) / SRC_SCALE
+	dx = np.abs(sx - SRC_CENTER_X)
+	screen_right = sx >= SRC_CENTER_X
 
-	head = ys < 72
-	# Arms: every pixel that is closer to the arm shapes than to the rest of the body (natural shoulder crease)
-	arm = ~head & (signed_distance(arms) < signed_distance(rest))
-	# Hip cut from the outer hip (42 px from center, y 240) to the crotch (center, y 270)
-	leg = ~head & ~arm & (ys > 270 - dx * (30 / 42))
-	torso_any = ~head & ~arm & ~leg
-	upper = torso_any & (ys < 178)
-	lower = torso_any & ~upper
+	(ay0, adx0), (ay1, adx1) = ARM_CUT
+	arm_dx = np.where(sy < ay1, adx0 + (np.clip(sy, ay0, ay1) - ay0) * (adx1 - adx0) / (ay1 - ay0), adx1)
+	arm_dx = np.where(sy > 230, 52, arm_dx)  # hands hang far out, keep the hips out of the arms
+	(hy0, hdx0), (hy1, hdx1) = HIP_CUT
+
+	head = sy < HEAD_CUT_Y
+	arm = ~head & (dx > arm_dx) & (sy < 320)
+	leg = ~head & ~arm & (sy > hy1 + (hy0 - hy1) * dx / hdx0)
+	torso = ~head & ~arm & ~leg
+	upper = torso & (sy < UPPER_LOWER_TORSO_Y)
+	lower = torso & ~upper
 
 	labels = {
 		"HEAD": head,
@@ -183,12 +153,14 @@ def body_regions():
 		"LEFTLEG": leg & screen_right,
 	}
 
-	_regions = {}
+	regions = {}
 	for group, region in labels.items():
 		part = body & region
 		others = body & ~region
 		dist = ndimage.distance_transform_edt(~others) / SS
-		_regions[group] = part & (dist > SEAM)
+		regions[group] = part & (dist > SEAM)
+
+	_regions = (regions, shade)
 	return _regions
 
 
@@ -292,11 +264,10 @@ def main():
 	lines = []
 	preview = Image.new("RGBA", (FIG_W * OUT_SCALE, FIG_H * OUT_SCALE), (40, 44, 48, 255))
 
-	details = detail_map()
+	regions, shade_all = body_regions()
 	for name, group in PARTS:
-		mask = body_regions()[group]
+		mask = regions[group]
 		dist_out = ndimage.distance_transform_edt(~mask) / SS
-		dist_in = ndimage.distance_transform_edt(mask) / SS
 		outline = dist_out <= OUTLINE
 
 		ys, xs = np.nonzero(outline)
@@ -306,8 +277,7 @@ def main():
 		y1 = min(FIG_H, ys.max() // SS + 2)
 		crop = np.s_[y0 * SS:y1 * SS, x0 * SS:x1 * SS]
 
-		t = np.clip(dist_in[crop] / RIM, 0, 1)
-		shade = (RIM_SHADE + (1 - RIM_SHADE) * (t * t * (3 - 2 * t))) * details[crop]
+		shade = shade_all[crop]
 		fill_rgba = make_rgba(mask[crop], shade)
 		outline_rgba = make_rgba(outline[crop], np.ones(shade.shape, np.float32))
 
