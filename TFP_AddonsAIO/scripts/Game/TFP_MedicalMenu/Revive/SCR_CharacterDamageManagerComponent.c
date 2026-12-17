@@ -2,8 +2,8 @@
 //! TFP down system (Arma 3 / ACE3 style):
 //! - A hit that would kill a player puts them "down" (unconscious) instead.
 //! - Downed characters stay unconscious until a medic revives them (see TFP_Revive / medical menu).
-//! - They still die when they bleed out (blood hit zone destroyed, vanilla rule) or when the
-//!   bleed-out timer (TFP_ReviveGroupSettings.m_fBleedOutTime) runs out.
+//! - There is no fixed down timer. They die only from physiology: blood loss (blood hit zone destroyed,
+//!   vanilla rule) or cardiac arrest without CPR (see TFP_UpdatePulse).
 //! - Single hits that are far above a body part's max health (big caliber headshots, explosions)
 //!   still kill instantly.
 //! - Game Master kills and the pause menu "Respawn" (CharacterControllerComponent.ForceDeath) still work.
@@ -13,10 +13,6 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 {
 	[RplProp()]
 	protected bool m_bTFP_Downed;
-
-	//! Remaining seconds until bleed-out, only meaningful while downed. -1 = unlimited
-	[RplProp()]
-	protected float m_fTFP_BleedOutRemaining = -1;
 
 	//! Set when the next lethal damage / Kill() must not be prevented anymore
 	//! Heart rate in beats per minute while downed, 0 = cardiac arrest (no pulse), -1 = not downed
@@ -36,6 +32,10 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 
 	//! Server: seconds of the current CPR cycle
 	protected float m_fTFP_CPRProgress;
+
+	protected TFP_CPRHelperCompartment m_TFP_CPRHelper;
+
+	protected static const ResourceName TFP_CPR_HELPER_PREFAB = "{9C4C44A85E927A99}Prefabs/Helpers/TFP_CPRHelperCompartment.et";
 
 	protected bool m_bTFP_LethalAllowed;
 
@@ -73,16 +73,6 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return -1;
 
 		return m_fTFP_ArrestRemaining;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Replicated: seconds until the downed character dies, -1 if unlimited or not downed
-	float TFP_GetBleedOutRemaining()
-	{
-		if (!m_bTFP_Downed)
-			return -1;
-
-		return m_fTFP_BleedOutRemaining;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -253,12 +243,6 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 
 		m_bTFP_Downed = true;
 
-		float bleedOutTime = TFP_ReviveSettings.GetFor(GetOwner()).m_fBleedOutTime;
-		if (bleedOutTime > 0)
-			m_fTFP_BleedOutRemaining = bleedOutTime;
-		else
-			m_fTFP_BleedOutRemaining = -1;
-
 		Replication.BumpMe();
 
 		UpdateConsciousness();
@@ -296,19 +280,6 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return;
 		}
 
-		if (m_fTFP_BleedOutRemaining < 0)
-			return;
-
-		m_fTFP_BleedOutRemaining = Math.Max(m_fTFP_BleedOutRemaining - 1, 0);
-		Replication.BumpMe();
-
-		if (m_fTFP_BleedOutRemaining > 0)
-			return;
-
-		Print("[TFP_Revive] " + TFP_GetCharacterName() + " died: not revived in time", LogLevel.NORMAL);
-		TFP_ClearDowned();
-		m_bTFP_LethalAllowed = true;
-		Kill(GetInstigator());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -333,7 +304,9 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			pulse = 0;
 			if (arrest < 0)
 				arrest = settings.m_fCardiacArrestTimeout;
-			else if (!m_bTFP_CPRActive)
+			else if (m_bTFP_CPRActive)
+				arrest = settings.m_fCardiacArrestTimeout; // CPR keeps the patient alive: the timer starts over every second
+			else
 				arrest = Math.Max(arrest - 1, 0);
 		}
 		else
@@ -378,13 +351,6 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return false;
 		}
 
-		HitZone blood = GetBloodHitZone();
-		if (blood && blood.GetHealthScaled() < TFP_ReviveSettings.Get().m_fCardiacArrestBloodScaled)
-		{
-			reason = "Not enough blood for CPR to work, give saline first";
-			return false;
-		}
-
 		return true;
 	}
 
@@ -401,7 +367,75 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 		Replication.BumpMe();
 
 		Print("[TFP_Revive] CPR started on " + TFP_GetCharacterName(), LogLevel.NORMAL);
+
+		if (TFP_ReviveSettings.Get().m_bCPRAnimation)
+			TFP_StartCPRAnimation(GetGame().GetPlayerManager().GetPlayerControlledEntity(medicPlayerId));
+
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server: spawn the invisible helper next to the patient. The medic enters it and plays the CPR animation.
+	//! Everything here is optional: if it fails, CPR still works, only without animation.
+	protected void TFP_StartCPRAnimation(IEntity medicEntity)
+	{
+		SCR_ChimeraCharacter medic = SCR_ChimeraCharacter.Cast(medicEntity);
+		if (!medic || medic.IsInVehicle())
+			return;
+
+		Resource resource = Resource.Load(TFP_CPR_HELPER_PREFAB);
+		if (!resource || !resource.IsValid())
+		{
+			Print("[TFP_CPR] Helper prefab could not be loaded, CPR runs without animation", LogLevel.WARNING);
+			return;
+		}
+
+		// Kneel on the side of the patient that is closer to the medic: yaw +-90 degrees, 0.3 m to the side, 0.8 m back
+		vector patientTransform[4];
+		GetOwner().GetWorldTransform(patientTransform);
+		vector patientAngles = Math3D.MatrixToAngles(patientTransform);
+
+		vector bestTransform[4];
+		vector sideTransform[4];
+		vector angles;
+		vector offset;
+		float side;
+		float distance;
+		float bestDistance = float.MAX;
+		for (int i = 0; i < 2; i++)
+		{
+			side = 1 - 2 * i;
+			angles = patientAngles;
+			angles[0] = angles[0] + 90 * side;
+			Math3D.AnglesToMatrix(angles, sideTransform);
+			offset = Vector(-0.3 * side, 0, -0.8);
+			sideTransform[3] = patientTransform[3] + offset.Multiply3(sideTransform);
+
+			distance = vector.DistanceSq(medic.GetOrigin(), sideTransform[3]);
+			if (distance < bestDistance)
+			{
+				bestDistance = distance;
+				bestTransform = sideTransform;
+			}
+		}
+
+		EntitySpawnParams params = new EntitySpawnParams();
+		params.TransformMode = ETransformMode.WORLD;
+		params.Transform = bestTransform;
+
+		m_TFP_CPRHelper = TFP_CPRHelperCompartment.Cast(GetGame().SpawnEntityPrefab(resource, null, params));
+		if (m_TFP_CPRHelper)
+			m_TFP_CPRHelper.Init(medic);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TFP_StopCPRAnimation()
+	{
+		if (!m_TFP_CPRHelper)
+			return;
+
+		m_TFP_CPRHelper.Terminate();
+		m_TFP_CPRHelper = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -412,6 +446,7 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return;
 
 		int medicId = m_iTFP_CPRMedicId;
+		TFP_StopCPRAnimation();
 		m_bTFP_CPRActive = false;
 		m_iTFP_CPRMedicId = -1;
 		Replication.BumpMe();
@@ -474,10 +509,11 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 
 		m_fTFP_CPRProgress = 0;
 
+		// Too little blood for the heart to restart: CPR only keeps the patient alive, saline has to bring the blood back
 		HitZone blood = GetBloodHitZone();
 		if (blood && blood.GetHealthScaled() < settings.m_fCardiacArrestBloodScaled)
 		{
-			TFP_StopCPR("CPR stopped: not enough blood, give saline first", false);
+			TFP_SendCPRFeedback(m_iTFP_CPRMedicId, "Keep going. Blood is too low for the heart to restart, give saline", true);
 			return;
 		}
 
@@ -503,9 +539,9 @@ modded class SCR_CharacterDamageManagerComponent : SCR_DamageManagerComponent
 			return;
 
 		m_bTFP_Downed = false;
-		m_fTFP_BleedOutRemaining = -1;
 		m_iTFP_Pulse = -1;
 		m_fTFP_ArrestRemaining = -1;
+		TFP_StopCPRAnimation();
 		m_bTFP_CPRActive = false;
 		m_iTFP_CPRMedicId = -1;
 		Replication.BumpMe();

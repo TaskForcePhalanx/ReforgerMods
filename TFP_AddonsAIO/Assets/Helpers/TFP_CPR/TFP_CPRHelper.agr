@@ -1,0 +1,24 @@
+AnimSrcGraph {
+ AnimSetTemplate "{23ED9C7F200F2209}Assets/Helpers/TFP_CPR/TFP_CPRHelper.ast"
+ ControlTemplate AnimSrcGCT "{6A0B1C2D3E4F5063}" {
+  Commands {
+   AnimSrcGCTCmd CMD_Vehicle_GetIn {
+   }
+   AnimSrcGCTCmd CMD_Vehicle_GetOut {
+   }
+   AnimSrcGCTCmd CMD_Vehicle_FinishActionQueue {
+   }
+  }
+  GlobalTags {
+   "VEHICLE"
+   "TagVehicle"
+   "TagVehicleIdle"
+  }
+ }
+ Debug AnimSrcGD "{6A0B1C2D3E4F5064}" {
+ }
+ GraphFilesResourceNames {
+  "{C4086CE7444523CE}Assets/Helpers/TFP_CPR/TFP_CPRHelper.agf"
+ }
+ DefaultRunNode "MasterControl"
+}

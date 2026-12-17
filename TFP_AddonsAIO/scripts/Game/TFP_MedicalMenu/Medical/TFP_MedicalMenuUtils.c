@@ -136,9 +136,6 @@ class TFP_MedicalMenuUtils
 		{
 			// TFP down system: needs a revive
 			summary += "  |  DOWN";
-			float remaining = downedDamageMan.TFP_GetBleedOutRemaining();
-			if (remaining > 0)
-				summary += " (dies in " + TFP_ReviveUtils.FormatTime(remaining) + ")";
 
 			int pulse = downedDamageMan.TFP_GetPulse();
 			if (pulse > 0)
@@ -146,7 +143,7 @@ class TFP_MedicalMenuUtils
 			else if (pulse == 0 && downedDamageMan.TFP_IsCPRActive())
 				summary += "  |  NO PULSE, CPR in progress";
 			else if (pulse == 0)
-				summary += "  |  NO PULSE, CPR needed (dies in " + TFP_ReviveUtils.FormatTime(downedDamageMan.TFP_GetArrestRemaining()) + ")";
+				summary += "  |  NO PULSE, CPR needed";
 		}
 		else if (controller && controller.IsUnconscious())
 			summary += "  |  UNCONSCIOUS";

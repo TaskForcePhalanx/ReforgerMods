@@ -22,13 +22,22 @@ Vanilla medics (`Character_US_Medic`, ...) match out of the box. Adjust the keyw
 
 ### Placing a terminal
 
-**Ready-made prefab:** `Prefabs/Props/TFP_Respawn/TFP_SquadTeleportTerminal.et` (a packed supply container with 10 squad slots). Drag it into the mission at base.
+**Game Master (in a running mission):**
 
-**Any other object** (phone, laptop, flag pole, ...):
+- **Ready-made terminal:** search the content browser for `TFP Squad Teleport Terminal` (filter: Systems / spawn point trait) and place it at base.
+- **Any object** (phone, laptop, table, flag pole, ...): place the object, right click it and choose **Add squad teleport**.
+  The object now offers the teleport actions. **Remove squad teleport** takes them away again. *Experimental:*
+  an invisible helper is spawned at the object's position. It does not follow the object, so after moving the object
+  remove and add the teleport again. Deleting the object also deletes the helper.
 
-1. Create a prefab that inherits from the object (or select the placed object in the World Editor).
-2. Add an `ActionsManagerComponent` (if it has none) with a `UserActionContext` named `default` (radius ~2 m).
-3. Under `additionalActions` add `TFP_SquadTeleportUserAction` entries with `ParentContextList` = `default` and `m_iSquadSlot` = 0, 1, 2, ... (one per squad you want to list; unused slots are hidden).
+**World Editor (fixed missions):**
+
+- Drag `Prefabs/Props/TFP_Respawn/TFP_SquadTeleportTerminal.et` into the world.
+- Or turn any other prefab into a terminal:
+  1. Create a prefab that inherits from the object (or select the placed object).
+  2. Add an `ActionsManagerComponent` (if it has none) with a `UserActionContext` named `default` (radius ~2 m).
+  3. Under `additionalActions` add `TFP_SquadTeleportUserAction` entries with `ParentContextList` = `default` and
+     `m_iSquadSlot` = 0, 1, 2, ... (one per squad you want to list; unused slots are hidden).
 
 ### How it works
 
@@ -37,6 +46,9 @@ Vanilla medics (`Character_US_Medic`, ...) match out of the box. Adjust the keyw
 | `TFP_SquadTeleportUserAction.c` | Local user action per slot. Names itself after the squad, sends the request. |
 | `SCR_PlayerController.c` (modded) | RPC client -> server (request), server -> owner (teleport or failure hint). 3 s server cooldown against spam. |
 | `TFP_SquadTeleportHelper.c` | Squad list, display names, medic detection, target choice, landing position. |
+| `TFP_SquadTeleportAttachmentComponent.c` | Invisible helper (`TFP_SquadTeleportAttachment.et`) the Game Master puts on any object. |
+| `Editor/TFP_SquadTeleportContextActions.c` | GM context actions *Add / Remove squad teleport* (registered in `TempEdit.conf`). |
+| `Editor/SCR_PlacingEditorComponent.c` (modded) | Appends the terminal prefab to the GM content browser, no editor prefab override. |
 
 The teleport itself is vanilla `SCR_Global.TeleportLocalPlayer`, executed on the owning client like vanilla's spawner teleport.
 

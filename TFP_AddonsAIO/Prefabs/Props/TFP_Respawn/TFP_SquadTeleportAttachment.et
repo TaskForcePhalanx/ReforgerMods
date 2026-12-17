@@ -1,0 +1,112 @@
+GenericEntity {
+ ID "6D0B5572E8C2FB5C"
+ components {
+  TFP_SquadTeleportAttachmentComponent "{4D5CA75C5164F472}" {
+  }
+  RplComponent "{1DBF6E0EE0C6D29A}" {
+  }
+  ActionsManagerComponent "{488162F3AE628BE4}" {
+   ActionContexts {
+    UserActionContext "{57C0BB850493EB48}" {
+     ContextName "default"
+     Position PointInfo "{012FAA7F2DFC6388}" {
+      Offset 0 0.5 0
+     }
+     Radius 2
+    }
+   }
+   additionalActions {
+    TFP_SquadTeleportUserAction "{46950E9F1934364F}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{11A99065CE000E34}" {
+      Name "Teleport to squad"
+     }
+     m_iSquadSlot 0
+    }
+    TFP_SquadTeleportUserAction "{6467EB1D38AF9672}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{03F6B7BA9953D1F7}" {
+      Name "Teleport to squad"
+     }
+     m_iSquadSlot 1
+    }
+    TFP_SquadTeleportUserAction "{0CCD3F465B5FA7E6}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{44B5D7F38E0C7F04}" {
+      Name "Teleport to squad"
+     }
+     m_iSquadSlot 2
+    }
+    TFP_SquadTeleportUserAction "{451E0ACDCD21DDD5}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{72D1DA45BB793831}" {
+      Name "Teleport to squad"
+     }
+     m_iSquadSlot 3
+    }
+    TFP_SquadTeleportUserAction "{50BA427A06D0B15A}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{041A6EFA7FE8FD60}" {
+      Name "Teleport to squad"
+     }
+     m_iSquadSlot 4
+    }
+    TFP_SquadTeleportUserAction "{4DE02220739B9EDB}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{30EFA04246565183}" {
+      Name "Teleport to squad"
+     }
+     m_iSquadSlot 5
+    }
+    TFP_SquadTeleportUserAction "{188C54E77E8925C5}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{59F1C27855F127F7}" {
+      Name "Teleport to squad"
+     }
+     m_iSquadSlot 6
+    }
+    TFP_SquadTeleportUserAction "{270DB336789A4ABD}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{33FD799B801252B3}" {
+      Name "Teleport to squad"
+     }
+     m_iSquadSlot 7
+    }
+    TFP_SquadTeleportUserAction "{3D3AA63A349568BE}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{70E76A9A38ABA98C}" {
+      Name "Teleport to squad"
+     }
+     m_iSquadSlot 8
+    }
+    TFP_SquadTeleportUserAction "{6E6C34521FA5BED9}" {
+     ParentContextList {
+      "default"
+     }
+     UIInfo UIInfo "{1CE59D1F1D122C21}" {
+      Name "Teleport to squad"
+     }
+     m_iSquadSlot 9
+    }
+   }
+  }
+ }
+}

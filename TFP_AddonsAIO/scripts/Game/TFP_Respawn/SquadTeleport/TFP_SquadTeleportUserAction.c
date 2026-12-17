@@ -20,7 +20,8 @@ class TFP_SquadTeleportUserAction : ScriptedUserAction
 	//------------------------------------------------------------------------------------------------
 	override bool CanBeShownScript(IEntity user)
 	{
-		return GetSlotGroup(user) != null;
+		// Slot 0 is always shown, so players see that the terminal works even without squads
+		return m_iSquadSlot == 0 || GetSlotGroup(user) != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -28,7 +29,10 @@ class TFP_SquadTeleportUserAction : ScriptedUserAction
 	{
 		SCR_AIGroup group = GetSlotGroup(user);
 		if (!group)
+		{
+			SetCannotPerformReason("Join a squad first");
 			return false;
+		}
 
 		int localPlayerId = SCR_PlayerController.GetLocalPlayerId();
 		foreach (int playerId : group.GetPlayerIDs())
@@ -46,7 +50,10 @@ class TFP_SquadTeleportUserAction : ScriptedUserAction
 	{
 		SCR_AIGroup group = GetSlotGroup(SCR_PlayerController.GetLocalControlledEntity());
 		if (!group)
-			return false;
+		{
+			outName = "Teleport to squad: no squads with players";
+			return true;
+		}
 
 		outName = string.Format("Teleport to %1 (%2)", TFP_SquadTeleportHelper.GetGroupDisplayName(group), group.GetPlayerCount());
 		return true;

@@ -8,7 +8,7 @@ and a medic can bring them back. Part of the `TFP_AddonsAIO` addon (Medical Menu
 | Situation | Result |
 | --- | --- |
 | Damage that would kill (vanilla) | **Down**: unconscious, does not wake up on its own |
-| Down and not revived within `m_fBleedOutTime` (default 5 min) | Dead |
+| Downed and nobody helps | Stays down. There is no fixed timer, only blood loss and cardiac arrest kill |
 | Blood runs out (bleeding is not stopped) | Dead (vanilla rule, also while down) |
 | One hit to the head with ≥ `m_fHeadshotInstakillFactor` × head max health (after armor) | Dead instantly |
 | One hit to any body part with ≥ `m_fOverkillFactor` × its max health (explosions, big calibers) | Dead instantly |
@@ -30,16 +30,26 @@ A revive needs **two things**: a pulse and enough blood.
 
 ## CPR
 
-1. Medical menu on a patient without pulse → **Start CPR**. It needs blood above the cardiac arrest level
-   (give saline first if it is lower).
-2. While CPR runs, the cardiac arrest timer is paused. After every `m_fCPRCycleSeconds` (15 s) there is a
+1. Medical menu on a patient without pulse → **Start CPR**.
+2. While CPR runs, the cardiac arrest timer starts over every second, so **CPR keeps the patient alive** as long as it
+   goes on, even with very little blood.
+3. The heart can only restart when blood is above the cardiac arrest level. Until then CPR just keeps the patient alive
+   (a second medic gives saline). After every `m_fCPRCycleSeconds` (15 s) with enough blood there is a
    `m_fCPRSuccessChance` (30%) chance that the heart restarts ("Heartbeat restored").
-3. CPR stops on success, with **Stop CPR**, when the medic is too far away or incapacitated, or if blood drops too low.
-4. Then bandage, give saline up to the minimum blood level and **Revive patient**.
+4. CPR stops on success, with **Stop CPR**, or when the medic is too far away or incapacitated. The timer then runs again.
+5. Then bandage, give saline up to the minimum blood level and **Revive patient**.
 
-**No animation yet.** Vanilla ships the clips (`anims/anm/player/injury/p_cro_revive_CPR_in/loop/out.anm`, found via
-ACE-Anvil's `ACE_Medical_CPR.asi`), but playing them needs a helper compartment prefab with an animation graph,
-which has to be built and tested in Workbench. Until then CPR is "stay close and wait".
+Vanilla blood loss death (blood hit zone empty) can still not be stopped by CPR.
+
+**CPR animation (experimental).** While CPR runs, the medic is put into an invisible one-seat helper
+(`Prefabs/Helpers/TFP_CPRHelperCompartment.et`) next to the patient. Its animation graph plays the vanilla clips
+`anims/anm/player/injury/p_cro_revive_CPR_in/loop/out.anm`. Same idea as ACE-Anvil's CPR helper, but our own files.
+Switch it off with `m_bCPRAnimation 0` if it misbehaves, CPR works without it.
+
+Safety nets: if the medic cannot enter, the helper is removed after 5 s. At the end of CPR the medic gets out with
+the Out animation, or is teleported out after 3 s. The helper is never deleted while the medic is still inside.
+Known unknowns: the kneeling position next to the patient (tuned for a patient lying on the back), the animation graph
+(untested), and multiplayer.
 
 Vanilla reference: the blood hit zone knocks a character out at about 33% blood (value from the vanilla prefab as
 quoted by a workshop mod, not in the script source). Where vanilla death by blood loss is exactly is not known yet.
@@ -48,7 +58,7 @@ There is no CPR / epinephrine yet, so a stopped heart only restarts through bloo
 
 ## Reviving
 
-1. Look at the downed player → **Open Medical Menu**. The status line shows `DOWN (dies in m:ss)`.
+1. Look at the downed player → **Open Medical Menu**. The status line shows `DOWN`, pulse and blood.
 2. Stop all bleeding (bandages / tourniquets). If blood is very low, give saline first.
 3. Click **Revive patient**. Stay within `m_fReviveMaxDistance` for `m_fReviveDuration` seconds.
 4. The server checks everything again and wakes the patient up with at least `m_fReviveHealthScaled` health.
@@ -65,7 +75,6 @@ Per group (`m_Players`, `m_AI`):
 | Setting | Players | AI | Meaning |
 | --- | --- | --- | --- |
 | `m_bEnabled` | 1 | 0 | Off = vanilla death rules for this group |
-| `m_fBleedOutTime` | 300 | 300 | Seconds a downed character survives, 0 = unlimited |
 | `m_fHeadshotInstakillFactor` | 3 | 2 | Headshot instakill at this multiple of head max health, 0 = never |
 | `m_fOverkillFactor` | 5 | 5 | Instakill at this multiple of any body part's max health, 0 = never |
 
@@ -82,6 +91,7 @@ Global:
 | `m_fCardiacArrestTimeout` | 120 | Seconds without pulse before death |
 | `m_fCPRCycleSeconds` | 15 | Seconds per CPR cycle |
 | `m_fCPRSuccessChance` | 0.3 | Chance per cycle that the heart restarts |
+| `m_bCPRAnimation` | 1 | Play the CPR animation (medic kneels next to the patient) |
 
 The two instakill factors are first guesses and need tuning in game: the log prints the damage of every
 instakill (`[TFP_Revive] Instakill ...`, log level DEBUG).

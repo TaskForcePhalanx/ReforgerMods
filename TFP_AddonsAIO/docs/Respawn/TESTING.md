@@ -17,6 +17,14 @@ Use a mission with groups (e.g. a Game Master or Conflict scenario), place the t
 - [ ] Alone: terminal shows your own squad, action is greyed out with "Only you are in this squad".
 - [ ] With AI-only squads: they are **not** listed (only squads with players count).
 
+## Game Master
+
+- [ ] Content browser: search `TFP Squad Teleport` finds the terminal. Placing it works, the box shows for all clients.
+- [ ] Right click a placed prop (e.g. a table or crate): **Add squad teleport** shows. After it, walking up to the prop shows
+      the teleport actions. **Remove squad teleport** removes them.
+- [ ] Delete the prop: the actions disappear within ~2 s (helper removed).
+- [ ] Vanilla GM assets still place correctly (the terminal is appended after the vanilla list).
+
 ## Multiplayer (needed for real coverage)
 
 Peer tool or dedicated server with 2+ clients.
